@@ -4,6 +4,20 @@
   root.RF = root.RF || {};
   // k: new (novo) | imp (melhorado) | fix (corrigido). Cada item tem o texto nos 4 idiomas.
   const E = [
+    { v: '1.12.0', date: '2026-11', items: [
+      { k: 'new', pt: 'Atividades dos amigos: a capa do livro aparece pequenina no canto superior direito de cada publicação, e o comentário e a fotografia da leitura leem-se no próprio cartão.',
+        en: 'Friends’ activity: the book cover shows small in the top-right corner of every post, and the reading’s comment and photo can be read right on the card.',
+        ru: 'Активность друзей: обложка книги отображается маленькой в правом верхнем углу каждой публикации, а комментарий и фото чтения читаются прямо на карточке.',
+        de: 'Aktivität der Freunde: Das Buchcover erscheint klein oben rechts in jedem Beitrag, und Kommentar und Foto der Lesesitzung lassen sich direkt auf der Karte lesen.' },
+      { k: 'new', pt: 'Lembrete de leitura de hora a hora (entre as 9h e as 21h) com o que falta para o teu objetivo semanal. Desliga em Amigos > Privacidade ou no Perfil.',
+        en: 'Hourly reading reminder (between 9 am and 9 pm) showing what is left of your weekly goal. Turn it off in Friends > Privacy or in Profile.',
+        ru: 'Почасовое напоминание о чтении (с 9:00 до 21:00) с тем, сколько осталось до недельной цели. Отключается в «Друзья» > «Приватность» или в профиле.',
+        de: 'Stündliche Leseerinnerung (zwischen 9 und 21 Uhr) mit dem, was bis zum Wochenziel fehlt. Ausschalten unter Freunde > Datenschutz oder im Profil.' },
+      { k: 'new', pt: 'Nova secção «Como usar» no menu lateral, com uma volta geral pela app para quem chega de novo.',
+        en: 'New «How to use» section in the side menu with a general tour of the app for newcomers.',
+        ru: 'Новый раздел «Как пользоваться» в боковом меню с общим обзором приложения для новичков.',
+        de: 'Neuer Bereich «So funktioniert’s» im Seitenmenü mit einer allgemeinen Tour durch die App für Neueinsteiger.' }
+    ] },
     { v: '1.11.0', date: '2026-11', items: [
       { k: 'fix', pt: 'Flows e Críticas Elaboradíssimas: os botões aparecem sempre em cada atividade. Se o servidor ainda não estiver pronto, a app diz o que falta; não desaparecem em silêncio e recuperam sozinhos.',
         en: 'Flows and Super-Elaborate Critiques: the buttons now always show on every activity. If the server is not ready yet, the app tells you what is missing; they no longer vanish silently and recover on their own.',
@@ -177,6 +191,6 @@
         de: 'Profil aus Sicht eines Followers mit Statistiken und Aktivität; 5 Vorschaubilder mit «Mehr ansehen».' }
     ] }
   ];
-  root.RF.changelog = { current: '1.11.0', entries: E };
+  root.RF.changelog = { current: '1.12.0', entries: E };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.RF.changelog;
 })(typeof window !== 'undefined' ? window : globalThis);

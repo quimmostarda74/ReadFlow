@@ -59,3 +59,8 @@ Os dados de cada pessoa (livros, leituras, estantes, imagens) não passam pelo s
 ## Se os Flows e as Críticas não funcionam (1.11)
 É quase sempre o SQL por correr no Supabase. Em **Amigos > Testar o servidor** a app diz o que falta. Corre `docs/supabase-update-1.11.0.sql` (SQL Editor) e carrega outra vez em «Testar o servidor». O ficheiro é seguro de repetir e termina com um pedido para o servidor reconhecer logo as tabelas novas.
 As atividades identificam-se pela hora de início da leitura, por isso as reações funcionam também em atividades de quem ainda não atualizou a app.
+
+## Atividade com capa, lembrete e «Como usar» (1.12)
+- Cada atividade de um amigo mostra a **capa do livro** (pequena, no canto superior direito), o **comentário** e a **fotografia** da leitura. A capa e a fotografia vão na tabela `covers` (chaves `c2-…` e `p-…`); o comentário e a fotografia dependem da opção «Notas e fotos das leituras na atividade» do dono.
+- O **lembrete de leitura** é local (não passa pelo servidor nem pela nuvem): de hora a hora, entre as 9h e as 21h, e só se houver um objetivo semanal por cumprir (Perfil > Metas). Liga/desliga em Amigos > Privacidade ou no Perfil.
+- **Como usar** é uma página no menu lateral com a explicação geral da app (8 secções, 4 idiomas); para utilizadores novos, o Início mostra uma dica que leva até lá.

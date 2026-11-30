@@ -10,7 +10,7 @@
 
   const DEFAULT_SETTINGS = {
     id: 'settings', name: '', bio: '', photoId: null, libraryName: '', shelfBgImageId: null, shelfBgDark: true, privacyV2: true, dailyGoal: 20, weeklyGoal: 150, libraryStyle: 'spines',
-    shelfTheme: 'wood', shelfBg: 'neutral', seenCosmetics: null, lastSeenVersion: '', toastedVersion: '', xpLedger: {}, shelfOrder: {}, appTheme: 'classic', lang: 'pt',
+    shelfTheme: 'wood', shelfBg: 'neutral', seenCosmetics: null, lastSeenVersion: '', toastedVersion: '', xpLedger: {}, shelfOrder: {}, hourlyReminder: true, howtoSeen: false, appTheme: 'classic', lang: 'pt',
     handleName: '', handleNumber: 0,
     privacy: { reading: true, finished: true, favorites: true, recommendations: true, bio: true, achievements: true, activity: true, stats: true, reviews: true, activityNotes: true, wantToRead: true },
     social: { demo: false, following: {}, followers: {}, queued: [] }
@@ -28,7 +28,7 @@
 
   /* ---------- Cópia na nuvem: carimbos de alteração, registo de apagados e avisos ---------- */
   // Definições que ficam em cada computador/conta e nunca viajam para a nuvem.
-  const SETTINGS_LOCAL = ['id', 'handleName', 'handleNumber', 'lastSeenVersion', 'toastedVersion', 'social', 'cloudUid', 'updatedAt'];
+  const SETTINGS_LOCAL = ['id', 'handleName', 'handleNumber', 'lastSeenVersion', 'toastedVersion', 'social', 'cloudUid', 'reminderLast', 'updatedAt'];
   const syncableSettings = (s) => { const o = {}; for (const k of Object.keys(s)) if (!SETTINGS_LOCAL.includes(k)) o[k] = s[k]; return o; };
   const stable = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((a, key) => { a[key] = x[key]; return a; }, {}) : x));
   const listeners = [];

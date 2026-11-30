@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, session, shell, ipcMain, dialog, clipboard } = require('electron');
+const { app, BrowserWindow, Menu, session, shell, ipcMain, dialog, clipboard, Notification } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { createDrive } = require('./app/main/drive.js');
@@ -84,6 +84,17 @@ ipcMain.handle('drive:vault-import', driveCall((blob, password) => drive.importT
 
 ipcMain.handle('app:version', () => app.getVersion());
 ipcMain.handle('app:install-update', () => { if (autoUpdater && app.isPackaged) autoUpdater.quitAndInstall(); });
+// Notificações do Windows (lembrete de leitura). O identificador deixa o Windows agrupá-las sob o ReadFlow.
+try { app.setAppUserModelId((require('./package.json').build || {}).appId || 'pt.readflow.desktop'); } catch (e) { app.setAppUserModelId('pt.readflow.desktop'); }
+ipcMain.handle('app:notify', (_event, p) => {
+  try {
+    if (!Notification.isSupported()) return false;
+    const n = new Notification({ title: String((p && p.title) || 'ReadFlow').slice(0, 80), body: String((p && p.body) || '').slice(0, 300), icon: path.join(__dirname, 'app', 'icon.png') });
+    n.on('click', () => { if (mainWindow) { if (mainWindow.isMinimized()) mainWindow.restore(); mainWindow.show(); mainWindow.focus(); } });
+    n.show();
+    return true;
+  } catch (e) { return false; }
+});
 ipcMain.handle('app:copy', (_event, text) => { try { clipboard.writeText(String(text).slice(0, 1000)); return true; } catch (e) { return false; } });
 ipcMain.handle('app:check-updates', async () => {
   if (!autoUpdater || !app.isPackaged) return { status: 'unavailable' };

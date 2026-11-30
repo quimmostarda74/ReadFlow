@@ -4753,6 +4753,102 @@
 "«Want to read» on profiles",
 "«Хочу прочитать» в профилях",
 "«Möchte ich lesen» in den Profilen"
+],
+[
+"Boa, hoje já leste!",
+"Nice, you have read today!",
+"Отлично, сегодня ты уже читал(а)!",
+"Super, heute hast du schon gelesen!"
+],
+[
+"Como usar",
+"How to use",
+"Как пользоваться",
+"So funktioniert’s"
+],
+[
+"Entre as 9h e as 21h, lembra-te do teu objetivo semanal de páginas (define-o em Perfil > Metas).",
+"Between 9 am and 9 pm, it reminds you of your weekly page goal (set it in Profile > Goals).",
+"С 9:00 до 21:00 напоминает о недельной цели по страницам (задай её в «Профиль» > «Цели»).",
+"Zwischen 9 und 21 Uhr erinnert es dich an dein Wochenziel an Seiten (lege es unter Profil > Ziele fest)."
+],
+[
+"Enviar notificação de teste",
+"Send a test notification",
+"Отправить тестовое уведомление",
+"Testbenachrichtigung senden"
+],
+[
+"Experimenta já",
+"Try it now",
+"Попробуй сразу",
+"Probier es gleich aus"
+],
+[
+"Falta-te 1 dia para acabar o teu objetivo de {goal} páginas esta semana. Já tens {done}, faltam {left}.",
+"You have 1 day left to reach your goal of {goal} pages this week. You have {done}, {left} to go.",
+"Остался 1 день, чтобы выполнить твою цель в {goal} страниц на этой неделе. У тебя {done}, осталось {left}.",
+"Dir bleibt 1 Tag, um dein Ziel von {goal} Seiten diese Woche zu erreichen. Du hast {done}, es fehlen {left}."
+],
+[
+"Faltam-te {days} dias para acabar o teu objetivo de {goal} páginas esta semana. Já tens {done}, faltam {left}.",
+"You have {days} days left to reach your goal of {goal} pages this week. You have {done}, {left} to go.",
+"Осталось {days} дн., чтобы выполнить твою цель в {goal} страниц на этой неделе. У тебя {done}, осталось {left}.",
+"Dir bleiben {days} Tage, um dein Ziel von {goal} Seiten diese Woche zu erreichen. Du hast {done}, es fehlen {left}."
+],
+[
+"Já leste hoje?",
+"Have you read today?",
+"Ты уже читал(а) сегодня?",
+"Hast du heute schon gelesen?"
+],
+[
+"Lembrete de leitura de hora a hora",
+"Hourly reading reminder",
+"Почасовое напоминание о чтении",
+"Stündliche Leseerinnerung"
+],
+[
+"Notificação de teste: tudo certo!",
+"Test notification: all good!",
+"Тестовое уведомление: всё в порядке!",
+"Testbenachrichtigung: alles in Ordnung!"
+],
+[
+"Notificações",
+"Notifications",
+"Уведомления",
+"Benachrichtigungen"
+],
+[
+"Novo por aqui?",
+"New here?",
+"Ты здесь впервые?",
+"Neu hier?"
+],
+[
+"Não foi possível mostrar a notificação.",
+"Could not show the notification.",
+"Не удалось показать уведомление.",
+"Die Benachrichtigung konnte nicht angezeigt werden."
+],
+[
+"Uma volta rápida pelo ReadFlow.",
+"A quick tour of ReadFlow.",
+"Быстрый обзор ReadFlow.",
+"Eine kurze Tour durch ReadFlow."
+],
+[
+"Ver «Como usar»",
+"See «How to use»",
+"Открыть «Как пользоваться»",
+"«So funktioniert’s» ansehen"
+],
+[
+"Vê o «Como usar» para perceberes como tudo funciona.",
+"Check «How to use» to see how everything works.",
+"Загляни в «Как пользоваться», чтобы понять, как всё работает.",
+"Schau in «So funktioniert’s», um zu verstehen, wie alles funktioniert."
 ]
 ]);
 })(typeof window !== 'undefined' ? window : globalThis);

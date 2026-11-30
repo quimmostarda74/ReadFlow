@@ -31,7 +31,7 @@ function fakeGoogle() {
       if (p.get('grant_type') === 'authorization_code') {
         const c = g.codes.get(p.get('code'));
         if (!c || b64url(crypto.createHash('sha256').update(p.get('code_verifier') || '').digest()) !== c.challenge || p.get('redirect_uri') !== c.redirect) return json(400, { error: 'invalid_grant' });
-        const at = 'AT' + (++g.n), rt = 'RT' + g.n; g.access.add(at); g.refresh.set(rt, true);
+        const at = 'AT' + (++g.n), rt = 'REFRESH-TOKEN-SECRETO-' + g.n; g.access.add(at); g.refresh.set(rt, true);
         return json(200, { access_token: at, expires_in: 3600, ...(g.noRefresh ? {} : { refresh_token: rt }), scope: 'drive.appdata' });
       }
       if (p.get('grant_type') === 'refresh_token') {
@@ -109,7 +109,7 @@ async function run(ok) {
   must(st.connected && st.email === 'leitor@gmail.com', 'estado depois de ligar: ' + JSON.stringify(st));
   const A = g.lastAuth;
   must(A.client_id === 'CID' && /^http:\/\/127\.0\.0\.1:\d+$/.test(A.redirect_uri) && A.scope === 'https://www.googleapis.com/auth/drive.appdata' && A.code_challenge_method === 'S256' && A.access_type === 'offline' && A.prompt === 'consent' && A.response_type === 'code' && A.state.length >= 16, 'pedido de autorização: ' + JSON.stringify(A));
-  must(store.m.get('u1').refresh.startsWith('RT'), 'a ligação devia ficar guardada');
+  must(store.m.get('u1').refresh.startsWith('REFRESH-TOKEN-SECRETO-'), 'a ligação devia ficar guardada');
   ok('Google: autorização com PKCE (S256), só a pasta privada da app, servidor local 127.0.0.1 e ligação guardada');
 
   await d.disconnect(); await d.setUser('u1');
@@ -155,7 +155,7 @@ async function run(ok) {
   g.netDown = true; await rejects(() => d.list(), 'network', 'sem rede'); g.netDown = false;
   ok('Google: erros (API desligada, Drive cheio, limite de pedidos, servidor, rede) têm códigos próprios');
 
-  const blob = await d.exportToken('segredo123'); must(!blob.includes('RT') && /^v1\./.test(blob), 'o blob não pode conter o token em claro');
+  const blob = await d.exportToken('segredo123'); must(!blob.includes('REFRESH') && !Buffer.from(blob.slice(3).replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('latin1').includes('REFRESH-TOKEN') && /^v1\./.test(blob), 'o blob não pode conter o token em claro');
   const d2 = mk(); d2.configure({ clientId: 'CID', clientSecret: 'SEC' }); await d2.setUser('u1'); await d2.disconnect(); await d2.setUser('u1');
   // o disconnect anterior revogou o token deste utilizador; liga de novo para o teste do cofre
   const d3 = mk(); d3.configure({ clientId: 'CID', clientSecret: 'SEC' }); await d3.setUser('u9'); await d3.connect();

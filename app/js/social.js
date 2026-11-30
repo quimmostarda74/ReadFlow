@@ -37,6 +37,8 @@
       const b = st.books.find((x) => x.id === s.bookId);
       const o = { book: b ? b.title : '', minutes: Math.round(s.durationSeconds / 60), pages: L.pagesRead(s), when: s.start, unlocked: s.unlocked || [], manual: !!s.manual };
       const note = (s.notes || '').trim();
+      if (opts.keys && b && b.coverId && opts.keys.has('c2-' + b.coverId)) o.bk = 'c2-' + b.coverId;      // capa do livro (para o cartão da atividade)
+      if (opts.local && b && b.coverId) o.coverId = b.coverId;
       if (opts.details && note) o.note = note.slice(0, NOTE_MAX);
       if (opts.details && s.photoId && opts.keys && opts.keys.has('p-' + s.id)) o.pk = 'p-' + s.id;
       if (opts.local && opts.details && s.photoId) o.photoId = s.photoId;
@@ -102,7 +104,7 @@
     if (shared.wantToRead) sec.wantToRead = mk(shared.wantToRead);
     if (shared.stats) sec.stats = shared.stats;
     if (shared.achievements) sec.achievements = shared.achievements;
-    if (shared.activity) sec.activity = shared.activity.map((a) => ({ ...a, photoData: (covers && a.pk && covers[a.pk]) || null }));
+    if (shared.activity) sec.activity = shared.activity.map((a) => ({ ...a, photoData: (covers && a.pk && covers[a.pk]) || null, coverData: (covers && a.bk && covers[a.bk]) || null }));
     return sec;
   }
 

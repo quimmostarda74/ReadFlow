@@ -210,6 +210,8 @@
       if (thumbCache.get(ck)) out.set(key, thumbCache.get(ck));
     };
     for (const b of shared.filter((x) => x.coverId).slice(0, 300)) await one('cover', b.coverId, 'c2-' + b.coverId);
+    // capas dos livros das atividades recentes (aparecem pequenas no cartão da atividade)
+    if (p.activity) { const seen = new Set(); for (const s of [...S.state.sessions].sort((a, b) => b.start - a.start).slice(0, 60)) { const b = S.state.books.find((x) => x.id === s.bookId); if (b && b.coverId && !seen.has(b.coverId)) { seen.add(b.coverId); await one('cover', b.coverId, 'c2-' + b.coverId); } } }
     // Introdução Geral longa: o texto completo vai à parte (no perfil só segue um excerto)
     if (p.reviews) for (const b of shared.slice(0, 400)) { const full = (b.notes || '').trim(); if (full.length > 500) out.set('i-' + b.id, full.slice(0, 20000)); }
     // fotografias das leituras mais recentes (atividade), se a pessoa deixar
@@ -305,7 +307,7 @@
   const LISTS = ['reading', 'finished', 'favorites', 'recommendations', 'wantToRead'], WITH_ACTIVITY = [...LISTS, 'activity'];
   function keysOf(uid, sections, limit) {
     const sh = cache.shared[uid] || {}, out = [];
-    for (const s of sections) for (const it of (sh[s] || []).slice(0, limit || 1e9)) { if (it.ck) out.push(it.ck); if (it.pk) out.push(it.pk); }
+    for (const s of sections) for (const it of (sh[s] || []).slice(0, limit || 1e9)) { if (it.ck) out.push(it.ck); if (it.pk) out.push(it.pk); if (it.bk) out.push(it.bk); }
     return out;
   }
   async function fetchCovers(uid, keys) {
@@ -429,7 +431,7 @@
   const sectionsOf = (handle) => { const p = byHandle(handle); return p ? SOC.fromServer(cache.shared[p.uid] || {}, coversByUid[p.uid]) : null; };
   function feed() {
     const out = [];
-    for (const f of cache.following) if (f.status === 'accepted') for (const a of (cache.shared[f.uid] || {}).activity || []) out.push({ u: f, p: { ...a, photoData: (coversByUid[f.uid] || {})[a.pk] || null }, when: a.when });
+    for (const f of cache.following) if (f.status === 'accepted') for (const a of (cache.shared[f.uid] || {}).activity || []) out.push({ u: f, p: { ...a, photoData: (coversByUid[f.uid] || {})[a.pk] || null, coverData: (coversByUid[f.uid] || {})[a.bk] || null }, when: a.when });
     return out.sort((x, y) => y.when - x.when);
   }
   function recommendations() {

@@ -7,7 +7,7 @@
   const { h, icon } = UI;
 
   const NAV = [['home', 'Início', 'home'], ['library', 'Estante', 'book'], ['stats', 'Estatísticas', 'chart'], ['achievements', 'Conquistas', 'trophy'],
-    ['rankings', 'Rankings', 'crown'], ['recommended', 'Recomendados', 'gift'], ['friends', 'Amigos', 'users'], ['profile', 'Perfil', 'user'], ['updates', 'Atualizações', 'download']];
+    ['rankings', 'Rankings', 'crown'], ['recommended', 'Recomendados', 'gift'], ['friends', 'Amigos', 'users'], ['profile', 'Perfil', 'user'], ['howto', 'Como usar', 'help'], ['updates', 'Atualizações', 'download']];
   let route = 'home';
   let sideClock = null;
 
@@ -94,6 +94,7 @@
     if (root.readflowApp && root.readflowApp.onUpdateStatus) root.readflowApp.onUpdateStatus((p) => { RF.updateInfo = p; const el = document.getElementById('update-status'); if (el) el.textContent = RF.updateText(p); if (route === 'updates') render(); });
     RF.session.restore(active);
     await RF.shelf.syncCosmetics(true);
+    RF.reminder.start();
     RF.sync.setHooks({ change: () => { if (route === 'profile' || route === 'friends') render(); }, applied: () => { RF.i18n.setLang(S.state.settings.lang); app.applyTheme(); render(); } });
     await RF.app.awardXp(true);                     // dá, sem avisos, o XP dos livros que já estavam terminados
     RF.remote.setHooks({

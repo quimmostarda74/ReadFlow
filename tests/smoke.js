@@ -5,7 +5,19 @@ const { createMock } = require('./mock-supabase');
 const walk = (n, out = []) => { if (n && n.nodeType === 1) { out.push(n); n.children.forEach((c) => walk(c, out)); } return out; };
 (async () => {
   doc.listeners.DOMContentLoaded[0](); await sleep(50);
+  RF.reminder.stop();            // os testes controlam o relógio do lembrete
   ok('arranque sem erros');
+  {
+    const cl = (n, k) => String(n.className || '').split(' ').includes(k);
+    RF.app.go('home'); const nb = (r) => walk(roots[0]).find((n) => n.tagName === 'BUTTON' && text(n).trim() === r);
+    if (!/Novo por aqui\?/.test(text(roots[0])) || !nb('Ver «Como usar»')) throw new Error('utilizador novo devia ver a dica do «Como usar» no Início');
+    nb('Ver «Como usar»').listeners.click[0]({ target: nb('Ver «Como usar»') }); await sleep(30);
+    if (!/Primeiros passos/.test(text(roots[0])) || RF.store.state.settings.howtoSeen !== true) throw new Error('«Como usar» devia abrir e ficar como visto');
+    RF.app.go('home'); if (/Novo por aqui\?/.test(text(roots[0]))) throw new Error('a dica não volta depois de visto');
+    RF.store.state.settings.howtoSeen = false; RF.app.go('home'); nb('Agora não').listeners.click[0]({ target: nb('Agora não') }); await sleep(30);
+    if (RF.store.state.settings.howtoSeen !== true || /Novo por aqui\?/.test(text(roots[0]))) throw new Error('«Agora não» esconde a dica para sempre');
+    ok('utilizador novo: dica «Novo por aqui?» no Início leva ao «Como usar» e não volta depois de vista (ou de «Agora não»)');
+  }
   const S = RF.store;
   await S.loadSample(); await RF.app.checkAchievements(true);
   ok(`dados de exemplo: ${S.state.books.length} livros, ${S.state.sessions.length} sessões, ${S.state.unlocked.size} conquistas`);
@@ -654,6 +666,67 @@ const walk = (n, out = []) => { if (n && n.nodeType === 1) { out.push(n); n.chil
   if (!opened || opened[0] !== 'https://github.com/quimmostarda74/ReadFlow' || opened[1] !== '_blank') throw new Error('clicar devia abrir o repositório: ' + JSON.stringify(opened));
   for (const r of ['library', 'stats', 'profile']) { RF.app.go(r); if (walk(roots[0]).some((n) => cls1(n, 'gh-link'))) throw new Error('a ligação só aparece na página inicial'); }
   ok('Início: botão «GitHub ReadFlow» no canto superior direito que abre https://github.com/quimmostarda74/ReadFlow');
+
+
+  // ===== Versão 1.12 =====
+  roots[1].children = []; R.api.resetCovers(); R.api.resetWant(); R.api.resetInter(); R.api.thumbProvider = async () => 'data:image/jpeg;base64,/9j/CCCC';
+  const must12 = (c, m) => { if (!c) throw new Error(m); };
+  // (1) atividade com capa pequena no canto, comentário e fotografia
+  M.db.profiles.get(mariaId).privacy.activity = true;
+  M.db.shared.set(`${mariaId}|activity`, { user_id: mariaId, section: 'activity', payload: [
+    { book: 'Rd 0', minutes: 30, pages: 20, when: Date.now() - 1000, unlocked: [], note: 'Comentário da Maria sobre a leitura', pk: 'p-ph9', bk: 'c2-capa9' },
+    { book: 'Sem Capa', minutes: 5, pages: 3, when: Date.now() - 9000, unlocked: [] }] });
+  M.seedCover(mariaId, 'p-ph9', 'data:image/jpeg;base64,/9j/FOTO9'); M.seedCover(mariaId, 'c2-capa9', 'data:image/jpeg;base64,/9j/CAPA9');
+  await R.pull(true); await sleep(80); RF.app.go('home'); await sleep(40);
+  const cards = walk(roots[0]).filter((n) => cls1(n, 'session-card') && cls1(n, 'has-cover') && /Maria/.test(text(n)));
+  const cardRd = cards.find((n) => /Comentário da Maria/.test(text(n))); must12(cardRd, 'o cartão da atividade mostra o comentário');
+  const ac = walk(cardRd).find((n) => cls1(n, 'act-cover')); must12(ac, 'capa pequena no canto do cartão');
+  must12(walk(ac).some((n) => cls1(n, 'cover') && /CAPA9/.test(String(n.style.backgroundImage || ''))), 'a capa do livro da atividade é a imagem real da capa');
+  must12(walk(cardRd).some((n) => cls1(n, 'session-photo') && String(n.src || (n.attrs || {}).src || '').includes('FOTO9')), 'e a fotografia da leitura');
+  const acNo = walk(cards.find((n) => /Sem Capa/.test(text(n)))).find((n) => cls1(n, 'act-cover')); must12(acNo && !walk(acNo).some((n) => /url\(/.test(String(n.style.backgroundImage || ''))), 'sem imagem de capa mostra uma capa gerada');
+  ac.listeners.click[0](); await sleep(100); must12(/Rd 0/.test(text(roots[1])), 'clicar na capa abre o livro'); roots[1].children = [];
+  RF.app.go('friend:maria#204819'); await sleep(60); must12(walk(roots[0]).some((n) => cls1(n, 'act-cover')), 'também no perfil do amigo');
+  const cvA = await S.addImage(new Blob([new Uint8Array([0xFF, 0xD8, 1])], { type: 'image/jpeg' })), bA = S.newBook({ title: 'Livro Atividade', author: 'A', totalPages: 90, status: 'finished', coverId: cvA }); await S.saveBook(bA);
+  await S.saveSession({ id: Lz.uid(), bookId: bA.id, start: Date.now() - 4000, end: Date.now(), durationSeconds: 300, startPage: 0, endPage: 10, notes: '', photoId: null, unlocked: [], manual: true });
+  const pvSave = { ...S.state.settings.privacy }; Object.assign(S.state.settings.privacy, { reading: false, finished: false, favorites: false, recommendations: false, wantToRead: false });
+  await R.pushNow(true); const myAct = M.db.shared.get(`${meId}|activity`).payload.find((a) => a.book === 'Livro Atividade');
+  must12(myAct && myAct.bk === 'c2-' + cvA && M.db.covers.has(`${meId}|c2-${cvA}`), 'a capa da atividade vai mesmo com todas as listas escondidas'); Object.assign(S.state.settings.privacy, pvSave); await R.pushNow(true);
+  ok('atividade dos amigos: capa pequena no canto superior direito (imagem real ou gerada, clicável), comentário e fotografia; a minha capa vai com a atividade');
+  // (2) lembrete de leitura de hora a hora
+  const wed = new Date(2031, 2, 12, 12, 0, 0); while (wed.getDay() !== 3) wed.setDate(wed.getDate() + 1); const NOW = wed.getTime();
+  S.state.settings.weeklyGoal = 100; S.state.settings.hourlyReminder = true; delete S.state.settings.reminderLast;
+  let msg = RF.reminder.compose(NOW); must12(msg && msg.title === 'ReadFlow' && /Já leste hoje\?/.test(msg.body) && /Faltam-te 5 dias/.test(msg.body) && /objetivo de 100 páginas esta semana/.test(msg.body) && /Já tens 0, faltam 100/.test(msg.body), 'texto do lembrete: ' + (msg && msg.body));
+  await S.saveSession({ id: Lz.uid(), bookId: bA.id, start: NOW - 3600000, end: NOW - 3000000, durationSeconds: 600, startPage: 0, endPage: 30, notes: '', photoId: null, unlocked: [], manual: true });
+  msg = RF.reminder.compose(NOW); must12(/Boa, hoje já leste!/.test(msg.body) && /Já tens 30, faltam 70/.test(msg.body), 'depois de ler hoje');
+  must12(/Falta-te 1 dia/.test(RF.reminder.compose(NOW + 4 * 86400000).body) && /Faltam-te 7 dias/.test(RF.reminder.compose(NOW - 2 * 86400000).body), 'dias que faltam (domingo e segunda)');
+  S.state.settings.weeklyGoal = 30; must12(RF.reminder.compose(NOW) === null, 'objetivo cumprido: nada a lembrar'); S.state.settings.weeklyGoal = 0; must12(RF.reminder.compose(NOW) === null, 'sem objetivo: nada a lembrar'); S.state.settings.weeklyGoal = 100;
+  const at = (h) => { const d = new Date(NOW); d.setHours(h, 5, 0, 0); return d.getTime(); };
+  must12(RF.reminder.due(at(12)) && !RF.reminder.due(at(8)) && !RF.reminder.due(at(21)) && RF.reminder.due(at(9)) && RF.reminder.due(at(20)), 'só entre as 9h e as 21h');
+  S.state.settings.hourlyReminder = false; must12(!RF.reminder.due(at(12)), 'desligado em Privacidade: não envia'); S.state.settings.hourlyReminder = true;
+  const stBefore = RF.session.state; RF.session.state = 'running'; must12(RF.session.active && !RF.reminder.due(at(12)), 'a meio de uma leitura não incomoda'); RF.session.state = stBefore;
+  const sent = []; globalThis.readflowApp = { notify: async (m) => { sent.push(m); return true; }, getVersion: async () => '1.12.0', checkUpdates: async () => ({}), onUpdateStatus() {}, copyText: async () => true };
+  await S.saveSettings(); const upd0 = S.state.settings.updatedAt; const t12 = at(12);   // (guarda primeiro as alterações de teste, para medir só o efeito do lembrete)
+  must12(await RF.reminder.tick(t12) === true && sent.length === 1 && S.state.settings.reminderLast === t12, 'envia a notificação do Windows');
+  must12(await RF.reminder.tick(t12 + 30 * 60000) === false && sent.length === 1, 'não repete dentro da hora'); must12(await RF.reminder.tick(t12 + 61 * 60000) === true && sent.length === 2, 'de hora a hora');
+  must12(S.state.settings.updatedAt === upd0 && !('reminderLast' in RF.sync.buildDoc().settings) && RF.sync.buildDoc().settings.hourlyReminder === true, 'a hora do último lembrete é só deste computador (não vai para a nuvem)');
+  const realFocus = document.hasFocus, toasts12 = [], realToast12 = RF.ui.toastAchievements; document.hasFocus = () => true; RF.ui.toastAchievements = (a) => toasts12.push(...a.map((x) => x.name));
+  delete S.state.settings.reminderLast; await RF.reminder.tick(t12); document.hasFocus = realFocus; RF.ui.toastAchievements = realToast12;
+  must12(toasts12.length === 1 && /objetivo de 100 páginas/.test(toasts12[0]) && sent.length === 2, 'com a app à frente mostra o aviso dentro da app em vez da notificação do Windows');
+  RF.app.go('friends'); clickBtn(roots[0], 'Privacidade');
+  const swc = walk(roots[0]).find((n) => n.tagName === 'LABEL' && /Lembrete de leitura de hora a hora/.test(text(n))); must12(swc, 'interruptor em Amigos > Privacidade');
+  const sw = walk(swc).find((n) => n.tagName === 'INPUT'); must12(sw.checked === true || 'checked' in (sw.attrs || {}), 'ligado por defeito'); sw.checked = false; await sw.listeners.change[0]({ target: sw }); must12(S.state.settings.hourlyReminder === false, 'desligar guarda a opção');
+  S.state.settings.hourlyReminder = true; sent.length = 0; clickBtn(roots[0], 'Enviar notificação de teste'); await sleep(60); must12(sent.length === 1, 'botão de teste envia a notificação');
+  RF.app.go('profile'); must12(/Lembrete de leitura de hora a hora/.test(text(roots[0])), 'o mesmo interruptor no Perfil'); delete globalThis.readflowApp;
+  ok('lembrete de hora a hora: texto certo (singular/plural, já leu hoje), só 9h–21h, desliga em Privacidade (e no Perfil), não repete na mesma hora, janela da app à frente usa aviso interno, teste manual');
+  // (3) Como usar
+  RF.app.go('howto'); const htxt = text(roots[0]);
+  for (const sec of RF.howto.sections) if (!htxt.includes(sec.title.pt)) throw new Error('secção em falta no Como usar: ' + sec.title.pt);
+  must12(walk(roots[0]).some((n) => n.tagName === 'BUTTON' && /Como usar/.test(text(n)) && cls1(n, 'nav-btn') || /Como usar/.test(text(n)) && cls1(n, 'active')), 'o menu lateral tem «Como usar»');
+  for (const [lg, word] of [['en', 'First steps'], ['ru', 'Первые шаги'], ['de', 'Erste Schritte']]) { S.state.settings.lang = lg; RF.app.applyTheme(); RF.app.go('howto'); must12(text(roots[0]).includes(word), 'Como usar em ' + lg); }
+  S.state.settings.lang = 'pt'; RF.app.applyTheme(); RF.app.go('howto');
+  clickBtn(roots[0], 'Novo livro'); must12(walk(roots[1]).some((n) => n.tagName === 'INPUT' && n.attrs.placeholder === 'Título'), 'botão «Novo livro»'); roots[1].children = [];
+  clickBtn(roots[0], 'Começar a ler'); must12(walk(roots[1]).some((n) => cls1(n, 'pick-list')), 'botão «Começar a ler»'); roots[1].children = [];
+  ok('«Como usar»: separador no menu lateral com 8 secções nos 4 idiomas e atalhos para criar um livro e começar a ler');
 
   // Perfil visto por um seguidor: 5 miniaturas + "Ver mais", estatísticas e atividade
   for (let i = 0; i < 8; i++) await S.saveBook(S.newBook({ title: 'Fav ' + i, author: 'A', status: 'finished', favorite: true, totalPages: 100 }));

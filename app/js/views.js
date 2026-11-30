@@ -112,9 +112,15 @@
   };
 
   /** Atividade de um amigo (o nome e a foto abrem o perfil). */
+  /** Capa pequenina do livro, no canto superior direito do cartão da atividade (clicar abre o livro). */
+  const actCover = (a, ctx) => {
+    const box = h('div', { class: 'act-cover', title: a.book || '' }, UI.coverEl({ id: 'act-' + a.when, title: a.book || '', color: SOC.hue(String(a.book || '')), coverId: a.coverId || null, coverData: a.coverData || null }, 40));
+    if (ctx && ctx.handle && a.book) { box.classList.add('link'); box.addEventListener('click', () => showBook(findBookByTitle(ctx.handle, a.book), ctx.handle)); }
+    return box;
+  };
   function friendPostCard(u, p) {
-    return h('div', { class: 'card session-card' },
-      h('div', { class: 'row gap center' }, h('div', { class: 'row gap center grow link', onClick: () => RF.app.go('friend:' + u.id) }, UI.avatar(40, { name: u.name, color: u.color, photo: u.avatar }),
+    return h('div', { class: 'card session-card has-cover' }, actCover(p, { handle: u.id }),
+      h('div', { class: 'row gap center act-head' }, h('div', { class: 'row gap center grow link', onClick: () => RF.app.go('friend:' + u.id) }, UI.avatar(40, { name: u.name, color: u.color, photo: u.avatar }),
         h('div', null, h('div', { class: 'strong' }, t('{name} leu «{book}»', { name: u.name, book: p.book })), h('div', { class: 'muted small' }, agoFromMs(p.when))))),
       unlockChips(p.unlocked),
       h('div', { class: 'metrics' }, metric(t('Tempo'), L.duration(p.minutes * 60)), metric(t('Páginas'), String(p.pages)), metric(t('Ritmo'), L.pace(p.minutes > 0 ? p.pages / (p.minutes / 60) : 0))),
@@ -148,8 +154,11 @@
       dots.append(h('div', { class: 'dot-col' }, h('span', { class: 'muted small' }, L.weekdayLetter(day)),
         h('span', { class: 'dot' + (read ? ' on' : '') + (L.isSameDay(day, now) && !read ? ' today' : '') }, read ? icon('check', 14) : null)));
     }
+    const newHere = !st.settings.howtoSeen && st.books.length === 0 ? h('div', { class: 'card row between center wrap howto-hint' },
+      h('div', null, h('div', { class: 'strong' }, t('Novo por aqui?')), h('p', { class: 'muted small' }, t('Vê o «Como usar» para perceberes como tudo funciona.'))),
+      h('div', { class: 'row gap' }, h('button', { class: 'btn ghost', onClick: async () => { st.settings.howtoSeen = true; await S.saveSettings(); RF.app.refresh(); } }, t('Agora não')), h('button', { class: 'btn primary', onClick: () => RF.app.go('howto') }, icon('help', 16), t('Ver «Como usar»')))) : null;
     return h('div', { class: 'page' },
-      ghLink(),
+      ghLink(), newHere,
       h('header', { class: 'page-head' }, h('div', { class: 'row gap center' }, UI.avatar(58),
         h('div', null, h('h1', { class: 'serif' }, st.settings.name ? `${base}, ${st.settings.name}` : base), h('p', { class: 'muted' }, t('O que vais ler hoje?'))))),
       h('div', { class: 'home-grid' },
@@ -501,6 +510,7 @@
         ...SOC.PRIVACY_KEYS.map(([k, label]) => h('label', { class: 'switch-row' }, h('span', null, t(label)), h('input', { type: 'checkbox', class: 'switch', checked: !!st.privacy[k], onChange: async (e) => { st.privacy[k] = e.target.checked; await S.saveSettings(); R.schedulePush(400); } }))),
         h('p', { class: 'muted small' }, t('Só enviamos para o servidor o que estiver ligado. Ao desligar uma secção, ela é apagada do servidor.')),
         h('p', { class: 'muted small' }, t('As notas e fotos das leituras só aparecem aos seguidores se «Atividade de leitura» também estiver ligada.')),
+        reminderBox(st),
         h('div', { class: 'row end' }, h('button', { class: 'btn', onClick: () => openMyPreview() }, icon('eye', 16), t('Ver como um seguidor'))));
     }
     const status = R.state.offline ? t('Sem ligação. Os dados são enviados quando voltar a internet.') : R.state.lastSync ? t('Sincronizado {ago}', { ago: agoFromMs(R.state.lastSync) }) : t('A sincronizar…');
@@ -529,7 +539,7 @@
   const thumb = (it, withNote, ctx) => h('div', { class: 'thumb link', title: it.title + (it.author ? ' — ' + it.author : ''), onClick: () => ctx && ctx.onBook && ctx.onBook(it) }, h('div', { class: 'thumb-cover' }, UI.coverEl(it, 76), quickAdd(it, ctx)), h('span', { class: 'small strong clip2' }, it.title),
     it.rating > 0 ? UI.starsStatic(it.rating, 12) : null,
     (withNote && it.note) ? h('span', { class: 'muted tiny clip2' }, '“' + it.note + '”') : (it.review ? h('span', { class: 'muted tiny clip2' }, it.review) : null));
-  const activityLine = (a, owner) => h('div', { class: 'card flat stack tight session-card' }, h('div', { class: 'row between center' }, h('span', { class: 'strong serif clip' }, a.book || t('Livro removido')), h('span', { class: 'muted small' }, agoFromMs(a.when))),
+  const activityLine = (a, owner) => h('div', { class: 'card flat stack tight session-card has-cover' }, actCover(a, owner ? { handle: owner.handle } : null), h('div', { class: 'row between center act-head' }, h('span', { class: 'strong serif clip' }, a.book || t('Livro removido')), h('span', { class: 'muted small' }, agoFromMs(a.when))),
     unlockChips(a.unlocked), h('div', { class: 'metrics' }, metric(t('Tempo'), L.duration(a.minutes * 60)), metric(t('Páginas'), String(a.pages)), metric(t('Ritmo'), L.pace(a.minutes > 0 ? a.pages / (a.minutes / 60) : 0))), ...actExtras(a),
     owner ? activityActions(owner.uid, a.when, { handle: owner.handle, book: a.book }) : null);
 
@@ -637,6 +647,17 @@
       missing.length ? h('p', { class: 'muted small' }, t('Sem estatísticas partilhadas: {names}.', { names: missing.join(', ') })) : null);
   }
 
+  /* ---------- Como usar ---------- */
+  function howto() {
+    const lang = RF.i18n.getLang(), pick = (o) => o[lang] || o.pt, set = S.state.settings;
+    if (!set.howtoSeen) { set.howtoSeen = true; S.saveSettings(); }
+    return h('div', { class: 'page narrow' }, pageHead(t('Como usar'), t('Uma volta rápida pelo ReadFlow.')),
+      h('div', { class: 'card stack' }, h('h3', { class: 'row gap center' }, icon('play', 16), t('Experimenta já')),
+        h('div', { class: 'row gap wrap' }, h('button', { class: 'btn primary', onClick: () => RF.dialogs.openBookForm() }, icon('plus', 16), t('Novo livro')),
+          h('button', { class: 'btn', onClick: () => RF.sessionUI.openStart() }, icon('play', 16), t('Começar a ler')), h('button', { class: 'btn', onClick: () => RF.app.go('friends') }, icon('users', 16), t('Amigos')))),
+      ...RF.howto.sections.map((sec) => h('div', { class: 'card stack howto-card' }, h('h3', { class: 'row gap center' }, icon(sec.icon, 18), pick(sec.title)), h('ul', { class: 'howto-list' }, ...sec.items.map((it) => h('li', null, pick(it)))))));
+  }
+
   /* ---------- Atualizações ---------- */
   function updates() {
     const CL = RF.changelog, cur = CL.current, s = S.state.settings, lang = RF.i18n.getLang(), info = RF.updateInfo || null;
@@ -709,6 +730,14 @@
     });
   }
 
+  /** Interruptor do lembrete de leitura de hora a hora (Amigos > Privacidade e Perfil) e botão de teste. */
+  function reminderBox(settings) {
+    return h('div', { class: 'stack tight reminder-box' }, h('div', { class: 'strong' }, t('Notificações')),
+      h('label', { class: 'switch-row' }, h('span', null, t('Lembrete de leitura de hora a hora')), h('input', { type: 'checkbox', class: 'switch', checked: settings.hourlyReminder !== false, onChange: async (e) => { settings.hourlyReminder = e.target.checked; await S.saveSettings(); } })),
+      h('p', { class: 'muted small' }, t('Entre as 9h e as 21h, lembra-te do teu objetivo semanal de páginas (define-o em Perfil > Metas).')),
+      h('div', { class: 'row' }, h('button', { class: 'btn small-btn', onClick: async () => { if (!(await RF.reminder.test())) UI.toastAchievements([{ type: 'info', name: t('Não foi possível mostrar a notificação.') }]); } }, icon('bell', 14), t('Enviar notificação de teste'))));
+  }
+
   /** Mostra o que já está ativo no servidor e o que falta (SQL por correr). */
   function serverCard() {
     const R = RF.remote, out = h('p', { class: 'muted small' });
@@ -765,6 +794,7 @@
       h('div', { class: 'card stack' }, h('h3', null, t('Atualizações')),
         h('div', { class: 'row between center wrap' }, h('div', { class: 'stack tight' }, h('div', null, t('Versão'), ' ', verEl), updEl),
           h('button', { class: 'btn', onClick: async () => { if (root.readflowApp) { const r = await root.readflowApp.checkUpdates(); if (r && r.status === 'unavailable') updEl.textContent = t('Disponível na versão instalada.'); } } }, icon('download', 16), t('Procurar atualizações')))),
+      h('div', { class: 'card stack' }, reminderBox(s)),
       cloudCard(),
       h('div', { class: 'card stack' }, h('h3', null, t('Dados')), h('p', { class: 'muted small' }, t('Os teus dados ficam guardados neste computador. Faz uma cópia de segurança de vez em quando.')),
         h('div', { class: 'row gap wrap' },
@@ -786,5 +816,5 @@
   }
 
   RF.updateText = updateText;
-  RF.views = { home, library, bookView, stats, achievements, rankings, updates, recommended, friends, friendView, friendListView, profile };
+  RF.views = { home, library, bookView, stats, achievements, rankings, updates, howto, recommended, friends, friendView, friendListView, profile };
 })(typeof window !== 'undefined' ? window : globalThis);
