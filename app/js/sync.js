@@ -41,6 +41,7 @@
     const ord = { ...(a.shelfOrder || {}) };                       // ordem das prateleiras: cada secção ganha pela sua hora
     for (const [k, v] of Object.entries(b.shelfOrder || {})) if (!ord[k] || (v.at || 0) >= (ord[k].at || 0)) ord[k] = v;
     m.shelfOrder = ord;
+    m.bestStreak = Math.max(Number(a.bestStreak) || 0, Number(b.bestStreak) || 0);       // a melhor sequência nunca desce
     m.updatedAt = Math.max(stamp(a), stamp(b));
     return m;
   }
@@ -76,7 +77,8 @@
   // Basta o ID do Google + o Supabase configurado (o segredo fica numa função do servidor). O segredo no ficheiro continua a funcionar como alternativa.
   const brokerUrl = () => cfg().googleBrokerUrl || (cfg().supabaseUrl ? String(cfg().supabaseUrl).replace(/\/+$/, '') + '/functions/v1/google-token' : '');
   const configured = () => !!(cfg().googleClientId && (cfg().googleClientSecret || (brokerUrl() && cfg().supabaseKey)));
-  const notify = () => { try { hooks.change(); } catch (e) { /* ecrã */ } };
+  let notifyTimer = null;
+  const notify = () => { if (notifyTimer) return; notifyTimer = setTimeout(() => { notifyTimer = null; try { hooks.change(); } catch (e) { /* ecrã */ } }, 250); };   // vários avisos seguidos viram um só
   const setHooks = (h_) => { hooks = { ...hooks, ...h_ }; };
   function setStatus(status, error) { state.status = status; state.error = error || ''; notify(); }
 

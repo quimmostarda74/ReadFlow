@@ -16,7 +16,7 @@
   const state = { user: null, lastSync: 0, syncing: false, offline: false };
   const cache = { following: [], followers: [], shared: {}, byHandle: {} };
   let known = null, lastHash = '', pushTimer = null, timers = [], hooks = { change() {}, notify() {} };
-  let serverCovers = null, coversOff = false, wantOff = false;           // capas já enviadas / tabela de capas indisponível
+  let serverCovers = null, coversOff = false, wantOff = false, lastUi = '';           // capas já enviadas / tabela de capas indisponível
   // Flows (gostos) e Críticas Elaboradíssimas (comentários) nas atividades: flows[dono][atividade] = [...], comments[dono][atividade] = [...]
   const inter = { flows: {}, comments: {}, status: 'unknown', known: null, skip: 0 };   // status: unknown | ok | missing (SQL por correr) | error (falha passageira)
   const thumbCache = new Map();                          // id da capa -> miniatura (data URL)
@@ -62,7 +62,7 @@
   }
   async function localSignOut() {
     if (root.RF.sync) root.RF.sync.onSignOut();
-    session = null; state.user = null; cache.following = []; cache.followers = []; cache.shared = {}; cache.byHandle = {}; known = null; lastHash = ''; serverCovers = null; coversOff = false; wantOff = false; inter.flows = {}; inter.comments = {}; inter.known = null; inter.status = 'unknown';
+    session = null; state.user = null; cache.following = []; cache.followers = []; cache.shared = {}; cache.byHandle = {}; known = null; lastHash = ''; serverCovers = null; coversOff = false; wantOff = false; inter.flows = {}; inter.comments = {}; inter.known = null; inter.status = 'unknown'; lastUi = '';
     await S.deleteKV('auth');
   }
   const loadProfile = async () => {
@@ -300,7 +300,16 @@
       await pullInteractions();
       prefetchCovers();
     } catch (e) { if (e.code === 'network') state.offline = true; else throw e; }
-    finally { state.syncing = false; hooks.change(); }
+    finally { state.syncing = false; if (uiChanged() && hooks.change() === false) lastUi = ''; }   // se não pôde redesenhar (a escrever, janela aberta), tenta na leitura seguinte
+  }
+
+  /** Impressão digital do que o ecrã mostra vindo do servidor: só se redesenha quando algo mudou (e não a cada leitura periódica). */
+  function uiChanged() {
+    const s = JSON.stringify([cache.following, cache.followers, cache.shared, inter.flows, inter.comments, state.offline]);
+    let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+    const f = h + ':' + s.length;
+    if (f === lastUi) return false;
+    lastUi = f; return true;
   }
 
   /* ---------- Capas dos amigos (descarregadas à medida que são precisas) ---------- */

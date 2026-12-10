@@ -4,6 +4,20 @@
   root.RF = root.RF || {};
   // k: new (novo) | imp (melhorado) | fix (corrigido). Cada item tem o texto nos 4 idiomas.
   const E = [
+    { v: '1.13.0', date: '2026-11', items: [
+      { k: 'fix', pt: 'Rankings: a «Melhor sequência» conta o máximo de dias seguidos a que chegaste e já não volta a zero quando falhas um dia.',
+        en: 'Rankings: «Best streak» counts the most consecutive days you ever reached and no longer resets to zero when you miss a day.',
+        ru: 'Рейтинги: «Лучшая серия» считает максимум дней подряд, которого ты достиг(ла), и больше не обнуляется, когда пропускаешь день.',
+        de: 'Ranglisten: «Beste Serie» zählt die höchste Zahl aufeinanderfolgender Tage, die du je erreicht hast, und fällt nicht mehr auf null zurück, wenn du einen Tag verpasst.' },
+      { k: 'fix', pt: 'A página já não volta ao topo: ao dar um Flow, abrir as Críticas, arrastar um livro ou quando chegam novidades dos amigos ficas exatamente no mesmo sítio.',
+        en: 'The page no longer jumps back to the top: when you give a Flow, open the Critiques, drag a book or when news from friends arrives, you stay exactly where you were.',
+        ru: 'Страница больше не прыгает наверх: когда ставишь Flow, открываешь рецензии, перетаскиваешь книгу или приходят новости от друзей, ты остаёшься на том же месте.',
+        de: 'Die Seite springt nicht mehr nach oben: Wenn du einen Flow gibst, die Kritiken öffnest, ein Buch ziehst oder Neuigkeiten von Freunden eintreffen, bleibst du genau an derselben Stelle.' },
+      { k: 'imp', pt: 'A app só se redesenha quando há mesmo novidades dos amigos, e nunca enquanto estás a escrever.',
+        en: 'The app only redraws when there is genuinely news from friends, and never while you are typing.',
+        ru: 'Приложение перерисовывается, только когда действительно есть новости от друзей, и никогда — пока ты печатаешь.',
+        de: 'Die App zeichnet sich nur neu, wenn es wirklich Neuigkeiten von Freunden gibt, und nie, während du tippst.' }
+    ] },
     { v: '1.12.0', date: '2026-11', items: [
       { k: 'new', pt: 'Atividades dos amigos: a capa do livro aparece pequenina no canto superior direito de cada publicação, e o comentário e a fotografia da leitura leem-se no próprio cartão.',
         en: 'Friends’ activity: the book cover shows small in the top-right corner of every post, and the reading’s comment and photo can be read right on the card.',
@@ -191,6 +205,6 @@
         de: 'Profil aus Sicht eines Followers mit Statistiken und Aktivität; 5 Vorschaubilder mit «Mehr ansehen».' }
     ] }
   ];
-  root.RF.changelog = { current: '1.12.0', entries: E };
+  root.RF.changelog = { current: '1.13.0', entries: E };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.RF.changelog;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -27,7 +27,7 @@
     const per = (from) => ({ minutes: Math.round(L.totals(st.sessions.filter((s) => s.start >= from)).seconds / 60), pages: L.totals(st.sessions.filter((s) => s.start >= from)).pages + L.sumBonus(bonus, from),
       books: st.books.filter((b) => b.status === 'finished' && (b.finishedAt || 0) >= from).length });
     return { hours: Math.round(tot.seconds / 3600), minutes: Math.round(tot.seconds / 60), pages: tot.pages + L.sumBonus(bonus), books: st.books.filter((b) => b.status === 'finished').length,
-      sessions: tot.sessions, streak: strk.current, pace: tot.seconds > 0 ? Math.round(tot.pages / (tot.seconds / 3600)) : 0, week: per(wk), month: per(mo) };
+      sessions: tot.sessions, streak: strk.current, best: Math.max(Number(st.settings && st.settings.bestStreak) || 0, strk.best), pace: tot.seconds > 0 ? Math.round(tot.pages / (tot.seconds / 3600)) : 0, week: per(wk), month: per(mo) };
   };
   const NOTE_MAX = 1500, INTRO_INLINE = 500, INTRO_MAX = 20000;
   /** Atividade de leitura. `opts.details`: inclui o que a pessoa escreveu e a fotografia (se tiver miniatura em `opts.keys`). */
@@ -118,7 +118,7 @@
       if (metric === 'pages') return per ? per.pages : null;
       if (metric === 'books') return per ? per.books : null;
       if (period !== 'total') return null;
-      return metric === 'pace' ? s.pace : metric === 'streak' ? s.streak : null;
+      return metric === 'pace' ? s.pace : metric === 'streak' ? (s.best !== undefined ? s.best : s.streak) : null;   // «streak» = a MELHOR sequência de sempre: perder a sequência não a faz voltar a zero
     };
     return people.map((p) => ({ p, v: pick(p.stats) })).filter((x) => x.v !== null && x.v !== undefined && !Number.isNaN(x.v))
       .sort((a, b) => b.v - a.v || String(a.p.name).localeCompare(String(b.p.name)));

@@ -625,7 +625,7 @@
     const me = { id: R.state.user.handle, name: st.settings.name || R.state.user.name, color: SOC.hue(R.state.user.handle), avatar: S.imgUrl(st.settings.photoId), me: true, xp: L.ledgerTotal(st.settings.xpLedger), stats: SOC.statsOf(S.state) };
     const people = [me, ...R.rankingPeople()];
     const boards = [['time', 'clock', 'Tempo de leitura'], ['pages', 'file', 'Páginas lidas'], ['books', 'check', 'Livros lidos']];
-    if (rankPeriod === 'total') boards.push(['xp', 'star', 'Nível e experiência'], ['pace', 'activity', 'Ritmo (páginas por hora)'], ['streak', 'flame', 'Sequência atual']);
+    if (rankPeriod === 'total') boards.push(['xp', 'star', 'Nível e experiência'], ['pace', 'activity', 'Ritmo (páginas por hora)'], ['streak', 'flame', 'Melhor sequência']);
     const fmt = { time: (v) => L.duration(v * 60), pages: (v) => String(v), books: (v) => String(v), pace: (v) => L.pace(v), streak: (v) => tn('days', v), xp: (v) => t('Nível {n}', { n: L.levelFromXp(v) }) + ' · ' + t('{xp} XP', { xp: v.toLocaleString(RF.i18n.locale()) }) };
     const who = (p, size) => { const a = UI.avatar(size, { name: p.name, color: p.color, photo: p.avatar }); if (!p.me) { a.classList.add('link'); a.addEventListener('click', () => RF.app.go('friend:' + p.id)); } return a; };
     const board = ([metric, ic, title]) => {

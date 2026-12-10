@@ -121,6 +121,7 @@
     }
   });
   const hasModal = () => stack.length > 0;
+  const closeAll = () => { while (stack.length) stack[stack.length - 1].close(); };
   const hasModalAbove = (api) => stack.indexOf(api) !== stack.length - 1;
 
   function modalHeader(title, api, extra) {
@@ -532,7 +533,7 @@
   }
 
   RF.ui = {
-    h, icon, openModal, modalHeader, hasModal, hasModalAbove, confirmDialog, promptDialog, toastAchievements,
+    h, icon, openModal, modalHeader, hasModal, closeAll, hasModalAbove, confirmDialog, promptDialog, toastAchievements,
     medal, avatar, spineEl, coverEl, ring, progressBar, stars, starsStatic, openBookInfo, openPhoto, levelBadge, barChart, heatmap, photoPicker, openCropper, openCamera
   };
 })(typeof window !== 'undefined' ? window : globalThis);

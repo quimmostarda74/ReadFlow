@@ -36,12 +36,18 @@
       }
       return { gained, before, after, total };
     },
+    /** Guarda o melhor número de dias seguidos de sempre: perder a sequência não o faz voltar a zero. */
+    async trackBestStreak() {
+      const s = S.state.settings, best = L.computeStreaks(L.activeDays(S.state.sessions)).best;
+      if (best > (Number(s.bestStreak) || 0)) { s.bestStreak = best; await S.saveSettings(); }
+    },
     /** Verifica conquistas e novos visuais. Devolve as conquistas novas. */
     async checkAchievements(silent) {
       const st = S.state;
       const { fresh } = L.evaluate(st.books, st.sessions, st.unlocked, st.shelves, st.settings);
       if (fresh.length) { await S.unlock(fresh); if (silent !== true) UI.toastAchievements(fresh); }
       await RF.app.awardXp(silent === true);
+      await RF.app.trackBestStreak();
       const visuals = await RF.shelf.syncCosmetics(silent === true);
       if (visuals.length && silent !== true) UI.toastAchievements(visuals);
       return fresh;
@@ -55,8 +61,11 @@
     return RF.views[r]();
   }
 
+  let renderedRoute = null;
   function render() {
     const rootEl = document.getElementById('app');
+    const previous = document.getElementById('main');
+    const keepScroll = previous && renderedRoute === route ? previous.scrollTop : 0;      // o mesmo ecrã redesenhado fica no mesmo sítio
     const main = h('main', { id: 'main' });
     const base = route.startsWith('book:') ? 'library' : route.startsWith('friend') ? 'friends' : route;
     const sess = RF.session, st = S.state;
@@ -79,8 +88,14 @@
         h('div', { class: 'clip' }, h('div', { class: 'strong clip' }, st.settings.name || t('Leitor')), h('div', { class: 'tiny side-sub' }, t('Ver perfil')))));
 
     rootEl.replaceChildren(side, main);
+    renderedRoute = route;
     try { main.append(viewFor(route)); }
     catch (e) { console.error(e); main.append(h('div', { class: 'page' }, h('div', { class: 'card' }, h('h3', null, t('Ocorreu um erro ao mostrar este ecrã')), h('p', { class: 'muted' }, String((e && e.message) || e))))); }
+    // Só agora, com o conteúdo já montado, se volta ao sítio onde a pessoa estava (antes, o ecrã vazio forçava o topo).
+    if (keepScroll) {
+      main.scrollTop = keepScroll;
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { if (main.isConnected !== false && Math.abs(main.scrollTop - keepScroll) > 2) main.scrollTop = keepScroll; });   // e outra vez depois de as imagens carregarem
+    }
   }
 
   async function boot() {
@@ -95,13 +110,15 @@
     RF.session.restore(active);
     await RF.shelf.syncCosmetics(true);
     RF.reminder.start();
-    RF.sync.setHooks({ change: () => { if (route === 'profile' || route === 'friends') render(); }, applied: () => { RF.i18n.setLang(S.state.settings.lang); app.applyTheme(); render(); } });
+    const idle = () => !UI.hasModal() && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));   // não redesenhar a quem está a escrever ou tem uma janela aberta
+    RF.sync.setHooks({ change: () => { if ((route === 'profile' || route === 'friends') && idle()) render(); }, applied: () => { RF.i18n.setLang(S.state.settings.lang); app.applyTheme(); render(); } });
     await RF.app.awardXp(true);                     // dá, sem avisos, o XP dos livros que já estavam terminados
+    await RF.app.trackBestStreak();
     RF.remote.setHooks({
       change: () => {
         const base = route.startsWith('book:') ? 'library' : route.startsWith('friend') ? 'friends' : route;
-        const typing = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
-        if (!UI.hasModal() && !typing && ['home', 'friends', 'recommended'].includes(base)) render();
+        if (idle() && ['home', 'friends', 'recommended'].includes(base)) { render(); return true; }
+        return false;
       },
       notify: (kind, person) => UI.toastAchievements([{ type: 'info', name: t(kind === 'request' ? '{name} quer seguir-te' : kind === 'flow' ? '{name} deu um Flow à tua leitura' : kind === 'comment' ? '{name} deixou uma Crítica Elaboradíssima' : '{name} aceitou o teu pedido', { name: person.name || t('Alguém') }) }])
     });

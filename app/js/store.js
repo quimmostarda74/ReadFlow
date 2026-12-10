@@ -10,7 +10,7 @@
 
   const DEFAULT_SETTINGS = {
     id: 'settings', name: '', bio: '', photoId: null, libraryName: '', shelfBgImageId: null, shelfBgDark: true, privacyV2: true, dailyGoal: 20, weeklyGoal: 150, libraryStyle: 'spines',
-    shelfTheme: 'wood', shelfBg: 'neutral', seenCosmetics: null, lastSeenVersion: '', toastedVersion: '', xpLedger: {}, shelfOrder: {}, hourlyReminder: true, howtoSeen: false, appTheme: 'classic', lang: 'pt',
+    shelfTheme: 'wood', shelfBg: 'neutral', seenCosmetics: null, lastSeenVersion: '', toastedVersion: '', xpLedger: {}, bestStreak: 0, shelfOrder: {}, hourlyReminder: true, howtoSeen: false, appTheme: 'classic', lang: 'pt',
     handleName: '', handleNumber: 0,
     privacy: { reading: true, finished: true, favorites: true, recommendations: true, bio: true, achievements: true, activity: true, stats: true, reviews: true, activityNotes: true, wantToRead: true },
     social: { demo: false, following: {}, followers: {}, queued: [] }

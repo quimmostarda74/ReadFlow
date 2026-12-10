@@ -64,3 +64,7 @@ As atividades identificam-se pela hora de início da leitura, por isso as reaç�
 - Cada atividade de um amigo mostra a **capa do livro** (pequena, no canto superior direito), o **comentário** e a **fotografia** da leitura. A capa e a fotografia vão na tabela `covers` (chaves `c2-…` e `p-…`); o comentário e a fotografia dependem da opção «Notas e fotos das leituras na atividade» do dono.
 - O **lembrete de leitura** é local (não passa pelo servidor nem pela nuvem): de hora a hora, entre as 9h e as 21h, e só se houver um objetivo semanal por cumprir (Perfil > Metas). Liga/desliga em Amigos > Privacidade ou no Perfil.
 - **Como usar** é uma página no menu lateral com a explicação geral da app (8 secções, 4 idiomas); para utilizadores novos, o Início mostra uma dica que leva até lá.
+
+## Melhor sequência e ecrã estável (1.13)
+- O quadro «Melhor sequência» dos Rankings usa o **máximo de dias seguidos de sempre**, guardado nas definições (`bestStreak`) e juntado entre computadores pelo maior valor. Perder a sequência não o faz descer. Versões antigas dos amigos (que só enviam a sequência atual) contam pela atual até atualizarem.
+- O ecrã redesenhado **mantém a posição** na página, e a leitura periódica do servidor (45 s) só redesenha se algo mudou e nunca a quem está a escrever ou com uma janela aberta (tenta outra vez na leitura seguinte).

@@ -728,6 +728,46 @@ const walk = (n, out = []) => { if (n && n.nodeType === 1) { out.push(n); n.chil
   clickBtn(roots[0], 'Começar a ler'); must12(walk(roots[1]).some((n) => cls1(n, 'pick-list')), 'botão «Começar a ler»'); roots[1].children = [];
   ok('«Como usar»: separador no menu lateral com 8 secções nos 4 idiomas e atalhos para criar um livro e começar a ler');
 
+
+  // ===== Versão 1.13 =====
+  RF.ui.closeAll(); roots[1].children = []; doc.activeElement = null; R.api.resetCovers(); R.api.resetWant(); R.api.resetInter();
+  const must13 = (c, m) => { if (!c) throw new Error(m); };
+  const mainEl = () => doc.getElementById('main');
+  // (1) o ranking de sequência conta a MELHOR de sempre
+  const DAY = 86400000, nowT = Date.now(), mkS = (offDays, bookId) => ({ id: Lz.uid(), bookId: bookId || 'x', start: nowT - offDays * DAY, end: nowT - offDays * DAY + 600000, durationSeconds: 600, startPage: 0, endPage: 10, notes: '', photoId: null, unlocked: [] });
+  const sx = SOCm.statsOf({ books: [], sessions: [mkS(0)], settings: { bestStreak: 15 } });
+  must13(sx.best === 15 && sx.streak === 1, 'perdi a sequência mas a melhor fica: ' + JSON.stringify([sx.best, sx.streak]));
+  S.state.settings.bestStreak = 0; const five = []; for (const d of [12, 11, 10, 9, 8]) { const s5 = mkS(d, bLong.id); await S.saveSession(s5); five.push(s5.id); }
+  await RF.app.trackBestStreak(); must13(S.state.settings.bestStreak >= 5, 'a melhor sequência é guardada a partir do histórico: ' + S.state.settings.bestStreak);
+  for (const id of five) await S.deleteSession(id); await RF.app.trackBestStreak();
+  must13(S.state.settings.bestStreak >= 5 && SOCm.statsOf(S.state).best >= 5, 'apagar leituras antigas não faz a melhor sequência descer');
+  const crowd13 = [{ id: 'a', name: 'A', stats: { streak: 1, best: 15 } }, { id: 'b', name: 'B', stats: { streak: 10, best: 12 } }, { id: 'c', name: 'C', stats: { streak: 20 } }];
+  must13(SOCm.ranking(crowd13, 'streak', 'total').map((x) => x.p.name).join() === 'C,A,B', 'ranking pela melhor sequência (versões antigas, sem «best», contam a atual)');
+  const mg = RF.sync.mergeDocs({ books: [], sessions: [], shelves: [], unlocked: [], settings: { updatedAt: 5, bestStreak: 3 }, tombstones: {} }, { books: [], sessions: [], shelves: [], unlocked: [], settings: { updatedAt: 9, bestStreak: 9 }, tombstones: {} });
+  must13(mg.settings.bestStreak === 9 && RF.sync.mergeDocs({ books: [], sessions: [], shelves: [], unlocked: [], settings: { updatedAt: 99, bestStreak: 12 }, tombstones: {} }, { books: [], sessions: [], shelves: [], unlocked: [], settings: { updatedAt: 9, bestStreak: 9 }, tombstones: {} }).settings.bestStreak === 12, 'a melhor sequência nunca desce entre computadores');
+  RF.app.go('rankings'); must13(/Melhor sequência/.test(text(roots[0])) && !/Sequência atual/.test(text(roots[0])), 'o quadro chama-se «Melhor sequência»');
+  ok('ranking de sequência: conta a melhor de sempre (guardada), não volta a zero ao perder a sequência, vale entre computadores e versões antigas contam a atual');
+  // (2) o ecrã mantém a posição quando se redesenha
+  RF.app.go('library'); mainEl().scrollTop = 420; RF.app.refresh(); must13(mainEl().scrollTop === 420, 'redesenhar o mesmo ecrã mantém a posição');
+  mainEl().scrollTop = 300; RF.app.go('stats'); must13(mainEl().scrollTop === 0, 'mudar de ecrã começa no topo');
+  await dnd('Ord A', 'Ord C', true).catch(() => {}); RF.app.go('library'); mainEl().scrollTop = 333; await dnd('Ord C', 'Ord B', false); must13(mainEl().scrollTop === 333, 'arrastar um livro não volta ao topo');
+  RF.app.go('home'); await sleep(40); mainEl().scrollTop = 500;
+  const fB = () => walk(roots[0]).find((n) => n.tagName === 'BUTTON' && cls1(n, 'flow-btn')), cB = () => walk(roots[0]).find((n) => n.tagName === 'BUTTON' && /^Críticas Elaboradíssimas/.test(text(n).trim()));
+  fB().listeners.click[0]({ stopPropagation() {} }); await sleep(150); must13(mainEl().scrollTop === 500, 'dar um Flow não volta ao topo'); fB().listeners.click[0]({ stopPropagation() {} }); await sleep(150);
+  cB().listeners.click[0](); await sleep(60); must13(mainEl().scrollTop === 500, 'abrir as Críticas Elaboradíssimas não volta ao topo'); cB().listeners.click[0](); await sleep(40);
+  ok('Flow, Críticas e arrastar livros já não voltam ao topo da página (o ecrã redesenhado mantém a posição)');
+  // (3) a leitura periódica do servidor só redesenha se algo mudou, e não a quem está a escrever
+  RF.ui.closeAll(); doc.activeElement = null; RF.app.go('home'); await R.pull(true); await sleep(120); await R.pull(true); await sleep(120);
+  const m1 = mainEl(); m1.scrollTop = 500; await R.pull(true); await sleep(60);
+  must13(mainEl() === m1 && m1.scrollTop === 500, 'sem novidades o ecrã não é redesenhado');
+  M.db.shared.set(`${mariaId}|activity`, { user_id: mariaId, section: 'activity', payload: [{ book: 'Novidade 13', minutes: 7, pages: 5, when: Date.now() - 500, unlocked: [] }] });
+  await R.pull(true); await sleep(60); must13(mainEl() !== m1 && /Novidade 13/.test(text(roots[0])) && mainEl().scrollTop === 500, 'com novidades redesenha, no mesmo sítio');
+  const m2 = mainEl(); doc.activeElement = { tagName: 'TEXTAREA' };
+  M.db.shared.set(`${mariaId}|activity`, { user_id: mariaId, section: 'activity', payload: [{ book: 'Novidade 14', minutes: 7, pages: 5, when: Date.now() - 400, unlocked: [] }] });
+  await R.pull(true); await sleep(60); must13(mainEl() === m2 && !/Novidade 14/.test(text(roots[0])), 'a escrever: não redesenha (nem apaga o que se escreve)');
+  doc.activeElement = null; await R.pull(true); await sleep(60); must13(mainEl() !== m2 && /Novidade 14/.test(text(roots[0])), 'quando deixa de escrever, a novidade aparece na leitura seguinte');
+  ok('leitura periódica do servidor: só redesenha se houver novidades, nunca a quem está a escrever, e mantém a posição na página');
+
   // Perfil visto por um seguidor: 5 miniaturas + "Ver mais", estatísticas e atividade
   for (let i = 0; i < 8; i++) await S.saveBook(S.newBook({ title: 'Fav ' + i, author: 'A', status: 'finished', favorite: true, totalPages: 100 }));
   S.state.settings.privacy.stats = true; S.state.settings.privacy.activity = true;
