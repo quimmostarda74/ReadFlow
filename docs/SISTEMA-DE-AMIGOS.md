@@ -68,3 +68,12 @@ As atividades identificam-se pela hora de início da leitura, por isso as reaç�
 ## Melhor sequência e ecrã estável (1.13)
 - O quadro «Melhor sequência» dos Rankings usa o **máximo de dias seguidos de sempre**, guardado nas definições (`bestStreak`) e juntado entre computadores pelo maior valor. Perder a sequência não o faz descer. Versões antigas dos amigos (que só enviam a sequência atual) contam pela atual até atualizarem.
 - O ecrã redesenhado **mantém a posição** na página, e a leitura periódica do servidor (45 s) só redesenha se algo mudou e nunca a quem está a escrever ou com uma janela aberta (tenta outra vez na leitura seguinte).
+
+## Notificações, respostas, @menções e Flows nos comentários (1.14)
+**Passo obrigatório no Supabase:** corre `docs/supabase-update-1.14.0.sql` (SQL Editor). É seguro repetir. Cria as respostas (`parent_id`), as menções, os Flows nos comentários (`comment_flows`) e as **notificações** (`notifications`).
+- As notificações são criadas **pelo servidor** (triggers), por isso não se podem falsificar: Flow na tua atividade, crítica na tua atividade, resposta a uma crítica tua, menção com `@nome` e Flow numa crítica tua. Cada pessoa só lê as suas. Um Flow repetido (dar, tirar, dar) conta uma vez por dia.
+- A aba **Notificações** (menu lateral) mostra tudo, com contador de por ler. Clicar abre a atividade com as críticas abertas e a crítica em destaque. Com a app em segundo plano, o Windows mostra um aviso (desliga em Amigos > Privacidade ou no Perfil: «Notificações de Flows, respostas e menções»).
+- As críticas deixaram o limite de 600 caracteres (agora 20 000 só como proteção da base de dados). Respostas ficam num nível, por baixo da crítica; se respondes a uma resposta, a app põe `@nome` no início.
+- **«@»**: ao escrever `@` aparece a lista das contas que segues e de quem já escreveu na atividade; só é avisado quem consegue ver essa atividade.
+- **Segundo plano (só neste computador):** com a opção ligada, fechar a janela esconde o ReadFlow (ícone junto ao relógio; «Sair» no menu desse ícone) para continuarem os lembretes e as notificações. Desligada, fechar a janela fecha o programa de vez.
+- Sem o SQL 1.14, a app continua a funcionar como antes (Flows e críticas simples) e diz o que falta em «Testar o servidor».

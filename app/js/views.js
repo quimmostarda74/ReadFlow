@@ -73,17 +73,66 @@
     for (const key of ['reading', 'finished', 'favorites', 'recs', 'wantToRead']) { const f = (sec[key] || []).find((x) => String(x.title || '').toLowerCase() === String(title || '').toLowerCase()); if (f) return f; }
     return { title, author: '', color: SOC.hue(String(title)), pages: 0 };
   }
-  function commentThread(ownerUid, aid, st) {
-    const R = RF.remote, me = R.state.user.uid;
-    const box = h('textarea', { rows: 2, maxlength: '600', placeholder: t('Escreve a tua Crítica Elaboradíssima…') });
-    const post = h('button', { class: 'btn primary small-btn', onClick: async () => { const v = box.value.trim(); if (!v) return; post.disabled = true; try { await R.addComment(ownerUid, aid, v); box.value = ''; } catch (e) { oops(e); } RF.app.refresh(); } }, t('Publicar'));
+  let replyingTo = null;                                // { key, id (crítica-mãe), to } a quem se está a responder
+  let highlightId = null;                               // crítica a destacar (vem de uma notificação)
+
+  /** O texto de uma crítica, com as «@menções» de pessoas conhecidas realçadas. */
+  function mentionBody(text, ownerUid, aid) {
+    const people = new Map(RF.remote.mentionCandidates('', ownerUid, aid, true).map((p) => [p.handle.toLowerCase(), p]));
+    const nodes = []; let last = 0;
+    for (const m of String(text).matchAll(/@([A-Za-z0-9_]{3,16})/g)) {
+      const p = people.get(m[1].toLowerCase()); if (!p) continue;
+      if (m.index > last) nodes.push(text.slice(last, m.index));
+      nodes.push(h('span', { class: 'mention', title: p.name }, '@' + m[1])); last = m.index + m[0].length;
+    }
+    if (last < text.length) nodes.push(text.slice(last));
+    return nodes.length ? nodes : [text];
+  }
+  /** Caixa de texto com lista de sugestões ao escrever «@»: mostra as contas que segues (setas, Enter/Tab ou clique). */
+  function mentionInput(ta, ownerUid, aid) {
+    const list = h('div', { class: 'mention-list' }); let items = [], sel = 0;
+    const close = () => { list.classList.remove('open'); items = []; };
+    const caret = () => (ta.selectionStart == null ? String(ta.value).length : ta.selectionStart);
+    const token = () => { const pos = caret(), m = /(^|\s)@([A-Za-z0-9_]{0,16})$/.exec(String(ta.value).slice(0, pos)); return m ? { start: pos - m[2].length - 1, end: pos, prefix: m[2] } : null; };
+    const pick = (p) => { const tk = token(); if (!tk) return; ta.value = ta.value.slice(0, tk.start) + '@' + p.handle + ' ' + ta.value.slice(tk.end); const pos = tk.start + p.handle.length + 2; if (ta.setSelectionRange) ta.setSelectionRange(pos, pos); close(); if (ta.focus) ta.focus(); };
+    const paint = () => { list.replaceChildren(...items.map((p, i) => h('button', { type: 'button', class: 'mention-opt' + (i === sel ? ' on' : ''), onMouseDown: (e) => { if (e && e.preventDefault) e.preventDefault(); pick(p); } }, h('strong', null, p.name), h('span', { class: 'muted small' }, ' @' + p.handle)))); list.classList.add('open'); };
+    const refresh = () => { const tk = token(); if (!tk) return close(); items = RF.remote.mentionCandidates(tk.prefix, ownerUid, aid); sel = 0; if (items.length) paint(); else close(); };
+    ta.addEventListener('input', refresh); ta.addEventListener('click', refresh);
+    ta.addEventListener('keydown', (e) => {
+      if (!list.classList.contains('open')) return;
+      if (e.key === 'ArrowDown') { e.preventDefault(); sel = (sel + 1) % items.length; paint(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); sel = (sel - 1 + items.length) % items.length; paint(); }
+      else if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); pick(items[sel]); }
+      else if (e.key === 'Escape') { e.preventDefault(); close(); }
+    });
+    ta.addEventListener('blur', () => setTimeout(close, 150));
+    return h('div', { class: 'mention-wrap' }, ta, list);
+  }
+  function commentNode(c, ownerUid, aid, root) {
+    const R = RF.remote, me = R.state.user.uid, key = ownerUid + '|' + aid, cs = R.commentStats(c.id), full = R.interactionsState() === 'ok';
+    return h('div', { class: 'comment' + (highlightId === c.id ? ' hl' : ''), id: 'cm-' + c.id },
+      h('div', { class: 'row between center' }, h('strong', { class: 'small' }, c.name || t('Alguém')), h('span', { class: 'row gap center' }, h('span', { class: 'muted tiny' }, agoFromMs(c.at)),
+        c.u === me || ownerUid === me ? h('button', { class: 'icon-btn', title: t('Apagar'), onClick: async () => { try { await R.deleteComment(ownerUid, aid, c.id); } catch (e) { oops(e); } RF.app.refresh(); } }, icon('trash', 14)) : null)),
+      h('div', { class: 'comment-text' }, ...mentionBody(c.body, ownerUid, aid)),
+      full ? h('div', { class: 'row gap center' },
+        h('button', { class: 'btn tiny-btn flow-btn' + (cs.flowed ? ' on' : ''), title: cs.who.length ? cs.who.join(', ') : t('Dar um Flow'), onClick: async () => { try { await R.toggleCommentFlow(ownerUid, c.id); } catch (e) { oops(e); } RF.app.refresh(); } }, icon('flame', 12, { fill: cs.flowed }), t('Flow') + (cs.n ? ' · ' + cs.n : '')),
+        h('button', { class: 'btn tiny-btn', onClick: () => { replyingTo = replyingTo && replyingTo.to && replyingTo.to.id === c.id ? null : { key, id: root.id, to: c }; RF.app.refresh(); } }, icon('edit', 12), t('Responder'))) : null);
+  }
+  function commentThread(ownerUid, aid) {
+    const R = RF.remote, key = ownerUid + '|' + aid, th = R.threadOf(ownerUid, aid), state = R.interactionsState();
+    const form = (placeholder, parentId, prefill, label) => {
+      const ta = h('textarea', { rows: parentId ? 2 : 3, placeholder }); ta.value = prefill || '';
+      const post = h('button', { class: 'btn primary small-btn', onClick: async () => { const val = ta.value.trim(); if (!val) return; post.disabled = true; try { await R.addComment(ownerUid, aid, val, { parent: parentId }); replyingTo = null; } catch (e) { oops(e); } RF.app.refresh(); } }, label);
+      return h('div', { class: 'stack tight comment-form' }, mentionInput(ta, ownerUid, aid), h('div', { class: 'row end gap' }, parentId ? h('button', { class: 'btn ghost small-btn', onClick: () => { replyingTo = null; RF.app.refresh(); } }, t('Cancelar')) : null, post));
+    };
     return h('div', { class: 'thread stack tight' },
-      R.interactionsState() === 'missing' ? h('div', { class: 'warn-note' }, t('Os Flows e as Críticas ainda não estão ativados no servidor: quem administra a app tem de correr o SQL da versão 1.11 (ver o guia).')) : null,
-      st.comments.length ? h('div', { class: 'stack tight' }, ...st.comments.map((c) => h('div', { class: 'comment' },
-        h('div', { class: 'row between center' }, h('strong', { class: 'small' }, c.name || t('Alguém')), h('span', { class: 'row gap center' }, h('span', { class: 'muted tiny' }, agoFromMs(c.at)),
-          c.u === me || ownerUid === me ? h('button', { class: 'icon-btn', title: t('Apagar'), onClick: async () => { try { await R.deleteComment(ownerUid, aid, c.id); } catch (e) { oops(e); } RF.app.refresh(); } }, icon('trash', 14)) : null)),
-        h('div', { class: 'comment-text' }, c.body)))) : h('span', { class: 'muted small' }, t('Ainda ninguém deixou uma Crítica Elaboradíssima.')),
-      box, h('div', { class: 'row end' }, post));
+      state === 'missing' ? h('div', { class: 'warn-note' }, t('Os Flows e as Críticas ainda não estão ativados no servidor: quem administra a app tem de correr o SQL da versão 1.11 (ver o guia).')) : null,
+      state === 'legacy' ? h('div', { class: 'warn-note' }, t('Para responder, identificar com «@», dar Flow a críticas e receber notificações, quem administra a app tem de correr o SQL da versão 1.14 (ver o guia).')) : null,
+      th.roots.length ? h('div', { class: 'stack tight' }, ...th.roots.map((c) => h('div', { class: 'comment-group' }, commentNode(c, ownerUid, aid, c),
+        c.replies.length ? h('div', { class: 'replies' }, ...c.replies.map((r) => commentNode(r, ownerUid, aid, c))) : null,
+        replyingTo && replyingTo.key === key && replyingTo.id === c.id ? h('div', { class: 'replies' }, form(t('Escreve a tua resposta…'), c.id, replyingTo.to && replyingTo.to.id !== c.id && replyingTo.to.handle ? '@' + replyingTo.to.handle + ' ' : '', t('Responder'))) : null)))
+        : h('span', { class: 'muted small' }, t('Ainda ninguém deixou uma Crítica Elaboradíssima.')),
+      form(t('Escreve a tua Crítica Elaboradíssima…'), null, '', t('Publicar')));
   }
   /** Linha com «Flow», «Críticas Elaboradíssimas» e «Ver livro» de uma atividade. ctx: { handle, book } para abrir o livro. */
   const actKey = (when) => 'w' + when;                  // chave de uma atividade: a hora de início da leitura
@@ -96,10 +145,59 @@
         icon('flame', 14, { fill: st.flowed }), t('Flow') + (st.flows ? ' · ' + st.flows : '')));
       btns.push(h('button', { class: 'btn small-btn' + (open ? ' on' : ''), onClick: () => { if (open) openThreads.delete(key); else { openThreads.add(key); R.recheckInteractions(); } RF.app.refresh(); } },
         icon('edit', 14), t('Críticas Elaboradíssimas') + (st.comments.length ? ' · ' + st.comments.length : '')));
-      if (open) thread = commentThread(ownerUid, aid, st);
+      if (open) thread = commentThread(ownerUid, aid);
     }
     if (ctx && ctx.handle && ctx.book) btns.push(h('button', { class: 'btn small-btn', onClick: () => showBook(findBookByTitle(ctx.handle, ctx.book), ctx.handle) }, icon('book', 14), t('Ver livro')));
     return btns.length ? h('div', { class: 'stack tight act-bar' }, h('div', { class: 'row gap wrap' }, ...btns), thread) : null;
+  }
+
+  /* ---------- Notificações (Flows, críticas, respostas e menções às tuas atividades) ---------- */
+  function notifLine(n) {
+    const name = n.name || t('Alguém');
+    switch (n.kind) {
+      case 'flow': return t('{name} deu um Flow à tua atividade', { name });
+      case 'comment': return t('{name} deixou uma Crítica Elaboradíssima na tua atividade', { name });
+      case 'reply': return t('{name} respondeu à tua Crítica Elaboradíssima', { name });
+      case 'mention': return t('{name} identificou-te numa Crítica Elaboradíssima', { name });
+      case 'cflow': return t('{name} deu um Flow à tua Crítica Elaboradíssima', { name });
+      default: return name;
+    }
+  }
+  /** O livro da atividade a que a notificação se refere (se ainda for conhecida). */
+  function notifBook(n) {
+    const when = Number(String(n.key).slice(1)), me = RF.remote.state.user.uid;
+    if (n.owner === me) { const s = S.state.sessions.find((x) => x.start === when), b = s && S.getBook(s.bookId); return b ? b.title : ''; }
+    const x = RF.remote.feed().find((f) => f.u.uid === n.owner && f.p.when === when);
+    return x ? x.p.book : '';
+  }
+  function openPost(n) { RF.remote.markRead(n.id); RF.app.go('post:' + n.owner + ':' + n.key + ':' + (n.comment || '')); }
+  function notificationsPage() {
+    const R = RF.remote; highlightId = null;
+    const list = R.signedIn() ? R.notifications() : [], unread = R.signedIn() ? R.unreadCount() : 0;
+    const sub = t('Flows, respostas e menções às tuas atividades.');
+    if (!R.signedIn()) return h('div', { class: 'page narrow' }, pageHead(t('Notificações'), sub),
+      emptyCard('bell', t('Entra na tua conta para veres as notificações'), t('Os Flows, as respostas e as menções às tuas atividades aparecem aqui.'), h('button', { class: 'btn primary', onClick: () => RF.app.go('friends') }, icon('users', 16), t('Ir para Amigos'))));
+    const row = (n) => {
+      const person = R.personByUid(n.from), book = notifBook(n);
+      return h('button', { class: 'notif-row' + (n.read ? '' : ' unread'), onClick: () => openPost(n) }, UI.avatar(38, { name: (person && person.name) || n.name || '?', color: person ? person.color : SOC.hue(String(n.from)), photo: person && person.avatar }),
+        h('div', { class: 'stack tight grow left' }, h('div', { class: n.read ? '' : 'strong' }, notifLine(n)), book ? h('div', { class: 'muted small' }, '«' + book + '»') : null, n.snippet ? h('div', { class: 'muted small clip2' }, '“' + n.snippet + '”') : null),
+        h('span', { class: 'muted tiny' }, agoFromMs(n.at)), n.read ? null : h('span', { class: 'unread-dot' }));
+    };
+    return h('div', { class: 'page narrow' }, pageHead(t('Notificações'), sub, unread ? h('button', { class: 'btn', onClick: async () => { try { await R.markAllRead(); } catch (e) { oops(e); } RF.app.refresh(); } }, icon('check', 16), t('Marcar tudo como lido')) : null),
+      R.notificationsState() === 'missing' ? h('div', { class: 'warn-note' }, t('As notificações ainda não estão ativadas no servidor: quem administra a app tem de correr o SQL da versão 1.14 (ver o guia).')) : null,
+      list.length ? h('div', { class: 'stack tight' }, ...list.map(row)) : emptyCard('bell', t('Ainda não tens notificações'), t('Quando alguém te der um Flow, comentar, responder ou te identificar com «@», aparece aqui.')));
+  }
+  /** A atividade (e a crítica) a que uma notificação leva, já com as críticas abertas. */
+  function postView(ownerUid, key, commentId) {
+    const R = RF.remote, me = R.state.user ? R.state.user.uid : null, when = Number(String(key).slice(1));
+    openThreads.add(ownerUid + '|' + key); highlightId = commentId || null;
+    for (const n of R.notifications()) if (!n.read && n.owner === ownerUid && n.key === key && (n.comment || null) === (commentId || null)) R.markRead(n.id);
+    let card = null;
+    if (ownerUid === me) { const s = S.state.sessions.find((x) => x.start === when); card = s ? sessionCard(s) : null; }
+    else { const x = R.feed().find((f) => f.u.uid === ownerUid && f.p.when === when); card = x ? friendPostCard(x.u, x.p) : null; }
+    if (commentId) setTimeout(() => { const el = document.getElementById('cm-' + commentId); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' }); }, 80);
+    return h('div', { class: 'page narrow' }, h('button', { class: 'btn ghost', onClick: () => RF.app.go('notifications') }, icon('back', 16), t('Notificações')),
+      card || h('div', { class: 'card stack' }, h('p', { class: 'muted' }, t('Esta atividade já não está disponível, mas as críticas continuam aqui.')), activityActions(ownerUid, when, null)));
   }
 
   /** O que a pessoa deixou escrito numa leitura e a fotografia (partilhados na atividade, se ela deixar). */
@@ -732,10 +830,15 @@
 
   /** Interruptor do lembrete de leitura de hora a hora (Amigos > Privacidade e Perfil) e botão de teste. */
   function reminderBox(settings) {
-    return h('div', { class: 'stack tight reminder-box' }, h('div', { class: 'strong' }, t('Notificações')),
-      h('label', { class: 'switch-row' }, h('span', null, t('Lembrete de leitura de hora a hora')), h('input', { type: 'checkbox', class: 'switch', checked: settings.hourlyReminder !== false, onChange: async (e) => { settings.hourlyReminder = e.target.checked; await S.saveSettings(); } })),
-      h('p', { class: 'muted small' }, t('Entre as 9h e as 21h, lembra-te do teu objetivo semanal de páginas (define-o em Perfil > Metas).')),
-      h('div', { class: 'row' }, h('button', { class: 'btn small-btn', onClick: async () => { if (!(await RF.reminder.test())) UI.toastAchievements([{ type: 'info', name: t('Não foi possível mostrar a notificação.') }]); } }, icon('bell', 14), t('Enviar notificação de teste'))));
+    const sw = (label, hint, key, onSet) => h('div', { class: 'stack tight' },
+      h('label', { class: 'switch-row' }, h('span', null, label), h('input', { type: 'checkbox', class: 'switch', checked: settings[key] !== false, onChange: async (e) => { settings[key] = e.target.checked; await S.saveSettings(); if (onSet) onSet(e.target.checked); } })),
+      h('p', { class: 'muted small' }, hint));
+    const electron = !!(root.readflowApp && root.readflowApp.setBackground);
+    return h('div', { class: 'stack tight reminder-box' }, h('div', { class: 'strong' }, t('Notificações e segundo plano')),
+      sw(t('Lembrete de leitura de hora a hora'), t('Entre as 9h e as 21h, lembra-te do teu objetivo semanal de páginas (define-o em Perfil > Metas).'), 'hourlyReminder'),
+      h('div', { class: 'row' }, h('button', { class: 'btn small-btn', onClick: async () => { if (!(await RF.reminder.test())) UI.toastAchievements([{ type: 'info', name: t('Não foi possível mostrar a notificação.') }]); } }, icon('bell', 14), t('Enviar notificação de teste'))),
+      sw(t('Notificações de Flows, respostas e menções'), t('Avisa-te (também com uma notificação do Windows) quando alguém reage às tuas atividades. A aba «Notificações» mostra sempre tudo.'), 'activityNotifs'),
+      electron ? sw(t('Manter o ReadFlow em segundo plano quando fecho a janela'), t('Com isto ligado, o ReadFlow continua a correr (ícone junto ao relógio) para te enviar os lembretes e as notificações. Desliga para o programa fechar de vez.'), 'keepInBackground', (on) => root.readflowApp.setBackground(on)) : null);
   }
 
   /** Mostra o que já está ativo no servidor e o que falta (SQL por correr). */
@@ -816,5 +919,5 @@
   }
 
   RF.updateText = updateText;
-  RF.views = { home, library, bookView, stats, achievements, rankings, updates, howto, recommended, friends, friendView, friendListView, profile };
+  RF.views = { home, library, bookView, stats, achievements, rankings, updates, howto, notifications: notificationsPage, postView, notifications: notificationsPage, postView, recommended, friends, friendView, friendListView, profile };
 })(typeof window !== 'undefined' ? window : globalThis);

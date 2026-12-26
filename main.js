@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, session, shell, ipcMain, dialog, clipboard, Notification } = require('electron');
+const { app, BrowserWindow, Menu, session, shell, ipcMain, dialog, clipboard, Notification, Tray, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { createDrive } = require('./app/main/drive.js');
@@ -7,7 +7,22 @@ const { createDrive } = require('./app/main/drive.js');
 let autoUpdater = null;
 try { ({ autoUpdater } = require('electron-updater')); } catch (e) { autoUpdater = null; }
 
-let mainWindow = null;
+let mainWindow = null, tray = null, quitting = false;
+/* ---------- Segundo plano ao fechar a janela (opção do utilizador) ---------- */
+const prefsFile = () => path.join(app.getPath('userData'), 'prefs.json');
+let keepBackground = true;                          // por defeito o ReadFlow fica em segundo plano (para os lembretes e as notificações)
+try { keepBackground = JSON.parse(fs.readFileSync(prefsFile(), 'utf8')).keepBackground !== false; } catch (e) { keepBackground = true; }
+function savePrefs() { try { fs.writeFileSync(prefsFile(), JSON.stringify({ keepBackground })); } catch (e) { /* sem escrita: fica só em memória */ } }
+function showWindow() { if (!mainWindow) return; if (mainWindow.isMinimized()) mainWindow.restore(); mainWindow.show(); mainWindow.focus(); }
+function ensureTray() {
+  if (tray) return;
+  try {
+    tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'app', 'icon.png')).resize({ width: 16, height: 16 }));
+    tray.setToolTip('ReadFlow');
+    tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Abrir o ReadFlow', click: showWindow }, { type: 'separator' }, { label: 'Sair', click: () => { quitting = true; app.quit(); } }]));
+    tray.on('click', showWindow);
+  } catch (e) { tray = null; }
+}
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -17,6 +32,9 @@ function createWindow() {
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, 'preload.js') }
   });
   mainWindow.loadFile(path.join(__dirname, 'app', 'index.html'));
+  // Fechar a janela: com «segundo plano» ligado, esconde-a (ícone junto ao relógio); desligado, fecha o programa de vez.
+  mainWindow.on('close', (e) => { if (!quitting && keepBackground) { e.preventDefault(); mainWindow.hide(); ensureTray(); } });
+  mainWindow.on('closed', () => { mainWindow = null; });
   // Links externos abrem no navegador, nunca dentro da app.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
 }
@@ -111,4 +129,8 @@ app.whenReady().then(() => {
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 
-app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+app.on('before-quit', () => { quitting = true; });
+app.on('window-all-closed', () => { if (process.platform !== 'darwin') { if (!keepBackground || quitting) { app.quit(); setTimeout(() => app.exit(0), 3000); } } });
+const gotLock = app.requestSingleInstanceLock();                       // uma só cópia: abrir o ReadFlow outra vez traz a janela escondida de volta
+if (!gotLock) app.quit(); else app.on('second-instance', showWindow);
+ipcMain.handle('app:set-background', (_event, on) => { keepBackground = !!on; savePrefs(); if (!keepBackground && tray) { tray.destroy(); tray = null; } return keepBackground; });

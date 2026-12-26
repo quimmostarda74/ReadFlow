@@ -4849,6 +4849,138 @@
 "Check «How to use» to see how everything works.",
 "Загляни в «Как пользоваться», чтобы понять, как всё работает.",
 "Schau in «So funktioniert’s», um zu verstehen, wie alles funktioniert."
+],
+[
+"Ainda não tens notificações",
+"You have no notifications yet",
+"У тебя пока нет уведомлений",
+"Du hast noch keine Benachrichtigungen"
+],
+[
+"As notificações ainda não estão ativadas no servidor: quem administra a app tem de correr o SQL da versão 1.14 (ver o guia).",
+"Notifications are not enabled on the server yet: whoever runs the app has to run the version 1.14 SQL (see the guide).",
+"Уведомления ещё не включены на сервере: тому, кто администрирует приложение, нужно запустить SQL версии 1.14 (см. руководство).",
+"Benachrichtigungen sind auf dem Server noch nicht aktiviert: Wer die App betreibt, muss das SQL der Version 1.14 ausführen (siehe Anleitung)."
+],
+[
+"Avisa-te (também com uma notificação do Windows) quando alguém reage às tuas atividades. A aba «Notificações» mostra sempre tudo.",
+"Lets you know (also with a Windows notification) when someone reacts to your activities. The «Notifications» tab always shows everything.",
+"Сообщает (в том числе уведомлением Windows), когда кто-то реагирует на твои активности. Вкладка «Уведомления» всегда показывает всё.",
+"Meldet dir (auch mit einer Windows-Benachrichtigung), wenn jemand auf deine Aktivitäten reagiert. Der Tab «Benachrichtigungen» zeigt immer alles."
+],
+[
+"Com isto ligado, o ReadFlow continua a correr (ícone junto ao relógio) para te enviar os lembretes e as notificações. Desliga para o programa fechar de vez.",
+"When on, ReadFlow keeps running (icon next to the clock) to send you reminders and notifications. Turn it off to make the program close completely.",
+"Когда включено, ReadFlow продолжает работать (значок возле часов), чтобы присылать напоминания и уведомления. Выключи, чтобы программа закрывалась полностью.",
+"Wenn aktiviert, läuft ReadFlow weiter (Symbol neben der Uhr), um dir Erinnerungen und Benachrichtigungen zu senden. Schalte es aus, damit sich das Programm ganz beendet."
+],
+[
+"Entra na tua conta para veres as notificações",
+"Sign in to your account to see your notifications",
+"Войди в аккаунт, чтобы видеть уведомления",
+"Melde dich in deinem Konto an, um Benachrichtigungen zu sehen"
+],
+[
+"Escreve a tua resposta…",
+"Write your reply…",
+"Напиши свой ответ…",
+"Schreibe deine Antwort…"
+],
+[
+"Esta atividade já não está disponível, mas as críticas continuam aqui.",
+"This activity is no longer available, but the critiques are still here.",
+"Эта активность больше недоступна, но рецензии остались здесь.",
+"Diese Aktivität ist nicht mehr verfügbar, aber die Kritiken sind weiterhin hier."
+],
+[
+"Flows, respostas e menções às tuas atividades.",
+"Flows, replies and mentions on your activities.",
+"Flow, ответы и упоминания в твоих активностях.",
+"Flows, Antworten und Erwähnungen zu deinen Aktivitäten."
+],
+[
+"Manter o ReadFlow em segundo plano quando fecho a janela",
+"Keep ReadFlow running in the background when I close the window",
+"Оставлять ReadFlow работать в фоне, когда я закрываю окно",
+"ReadFlow im Hintergrund weiterlaufen lassen, wenn ich das Fenster schließe"
+],
+[
+"Marcar tudo como lido",
+"Mark all as read",
+"Отметить всё как прочитанное",
+"Alle als gelesen markieren"
+],
+[
+"Notificações de Flows, respostas e menções",
+"Notifications for Flows, replies and mentions",
+"Уведомления о Flow, ответах и упоминаниях",
+"Benachrichtigungen zu Flows, Antworten und Erwähnungen"
+],
+[
+"Notificações e segundo plano",
+"Notifications and background",
+"Уведомления и фоновый режим",
+"Benachrichtigungen und Hintergrund"
+],
+[
+"Os Flows, as respostas e as menções às tuas atividades aparecem aqui.",
+"Flows, replies and mentions on your activities show up here.",
+"Flow, ответы и упоминания в твоих активностях появляются здесь.",
+"Flows, Antworten und Erwähnungen zu deinen Aktivitäten erscheinen hier."
+],
+[
+"Para responder, identificar com «@», dar Flow a críticas e receber notificações, quem administra a app tem de correr o SQL da versão 1.14 (ver o guia).",
+"To reply, mention with «@», give Flows to critiques and get notifications, whoever runs the app has to run the version 1.14 SQL (see the guide).",
+"Чтобы отвечать, отмечать через «@», ставить Flow рецензиям и получать уведомления, тому, кто администрирует приложение, нужно запустить SQL версии 1.14 (см. руководство).",
+"Um zu antworten, mit «@» zu erwähnen, Kritiken einen Flow zu geben und Benachrichtigungen zu erhalten, muss, wer die App betreibt, das SQL der Version 1.14 ausführen (siehe Anleitung)."
+],
+[
+"Quando alguém te der um Flow, comentar, responder ou te identificar com «@», aparece aqui.",
+"When someone gives you a Flow, comments, replies or mentions you with «@», it shows up here.",
+"Когда кто-то ставит тебе Flow, комментирует, отвечает или отмечает тебя через «@», это появится здесь.",
+"Wenn dir jemand einen Flow gibt, kommentiert, antwortet oder dich mit «@» erwähnt, erscheint es hier."
+],
+[
+"Responder",
+"Reply",
+"Ответить",
+"Antworten"
+],
+[
+"Respostas, @menções, Flows nos comentários e notificações",
+"Replies, @mentions, Flows on comments and notifications",
+"Ответы, @упоминания, Flow к комментариям и уведомления",
+"Antworten, @Erwähnungen, Flows auf Kommentare und Benachrichtigungen"
+],
+[
+"{name} deixou uma Crítica Elaboradíssima na tua atividade",
+"{name} left a Super-Elaborate Critique on your activity",
+"{name} оставил(а) сверхподробную рецензию на твою активность",
+"{name} hat eine hochelaborierte Kritik zu deiner Aktivität hinterlassen"
+],
+[
+"{name} deu um Flow à tua Crítica Elaboradíssima",
+"{name} gave a Flow to your Super-Elaborate Critique",
+"{name} поставил(а) Flow твоей сверхподробной рецензии",
+"{name} hat deiner hochelaborierten Kritik einen Flow gegeben"
+],
+[
+"{name} deu um Flow à tua atividade",
+"{name} gave your activity a Flow",
+"{name} поставил(а) Flow твоей активности",
+"{name} hat deiner Aktivität einen Flow gegeben"
+],
+[
+"{name} identificou-te numa Crítica Elaboradíssima",
+"{name} mentioned you in a Super-Elaborate Critique",
+"{name} упомянул(а) тебя в сверхподробной рецензии",
+"{name} hat dich in einer hochelaborierten Kritik erwähnt"
+],
+[
+"{name} respondeu à tua Crítica Elaboradíssima",
+"{name} replied to your Super-Elaborate Critique",
+"{name} ответил(а) на твою сверхподробную рецензию",
+"{name} hat auf deine hochelaborierte Kritik geantwortet"
 ]
 ]);
 })(typeof window !== 'undefined' ? window : globalThis);

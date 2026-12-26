@@ -15,10 +15,11 @@
   let session = null;                                   // { access_token, refresh_token, expires_at, uid }
   const state = { user: null, lastSync: 0, syncing: false, offline: false };
   const cache = { following: [], followers: [], shared: {}, byHandle: {} };
-  let known = null, lastHash = '', pushTimer = null, timers = [], hooks = { change() {}, notify() {} };
+  let known = null, lastHash = '', pushTimer = null, timers = [], hooks = { change() {}, notify() {}, badge() {} };
   let serverCovers = null, coversOff = false, wantOff = false, lastUi = '';           // capas já enviadas / tabela de capas indisponível
   // Flows (gostos) e Críticas Elaboradíssimas (comentários) nas atividades: flows[dono][atividade] = [...], comments[dono][atividade] = [...]
-  const inter = { flows: {}, comments: {}, status: 'unknown', known: null, skip: 0 };   // status: unknown | ok | missing (SQL por correr) | error (falha passageira)
+  const notif = { list: [], status: 'unknown', known: null, skip: 0 };                      // notificações (Flows, respostas, menções)
+  const inter = { flows: {}, comments: {}, cflows: {}, status: 'unknown', known: null, skip: 0, ext: true, cflowOk: true };   // status: unknown | ok | missing (SQL por correr) | error (falha passageira)
   const thumbCache = new Map();                          // id da capa -> miniatura (data URL)
   const coversByUid = {};                                // uid -> { ck: data URL | null }
 
@@ -62,7 +63,7 @@
   }
   async function localSignOut() {
     if (root.RF.sync) root.RF.sync.onSignOut();
-    session = null; state.user = null; cache.following = []; cache.followers = []; cache.shared = {}; cache.byHandle = {}; known = null; lastHash = ''; serverCovers = null; coversOff = false; wantOff = false; inter.flows = {}; inter.comments = {}; inter.known = null; inter.status = 'unknown'; lastUi = '';
+    session = null; state.user = null; cache.following = []; cache.followers = []; cache.shared = {}; cache.byHandle = {}; known = null; lastHash = ''; serverCovers = null; coversOff = false; wantOff = false; inter.flows = {}; inter.comments = {}; inter.cflows = {}; inter.known = null; inter.status = 'unknown'; inter.ext = true; inter.cflowOk = true; notif.list = []; notif.known = null; notif.status = 'unknown'; lastUi = '';
     await S.deleteKV('auth');
   }
   const loadProfile = async () => {
@@ -298,6 +299,7 @@
       }
       known = snapshot; state.lastSync = Date.now(); state.offline = false;
       await pullInteractions();
+      await pullNotifications();
       prefetchCovers();
     } catch (e) { if (e.code === 'network') state.offline = true; else throw e; }
     finally { state.syncing = false; if (uiChanged() && hooks.change() === false) lastUi = ''; }   // se não pôde redesenhar (a escrever, janela aberta), tenta na leitura seguinte
@@ -305,7 +307,7 @@
 
   /** Impressão digital do que o ecrã mostra vindo do servidor: só se redesenha quando algo mudou (e não a cada leitura periódica). */
   function uiChanged() {
-    const s = JSON.stringify([cache.following, cache.followers, cache.shared, inter.flows, inter.comments, state.offline]);
+    const s = JSON.stringify([cache.following, cache.followers, cache.shared, inter.flows, inter.comments, inter.cflows, notif.list.map((n) => n.id + (n.read ? 1 : 0)), state.offline]);
     let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
     const f = h + ':' + s.length;
     if (f === lastUi) return false;
@@ -353,46 +355,117 @@
     return p ? fetchCovers(p.uid, keysOf(p.uid, sections || WITH_ACTIVITY)) : 0;
   }
 
-  /* ---------- Flows e Críticas Elaboradíssimas ---------- */
+  /* ---------- Flows, Críticas Elaboradíssimas (com respostas, @menções e Flows nos comentários) e notificações ---------- */
   const isMissingTable = (e) => e && (e.status === 404 || /^(PGRST2\d\d|42P01)$/.test(String(e.code)));
+  const isMissingColumn = (e) => e && (e.code === '42703' || e.code === 'PGRST204' || /column/i.test(String(e.message || '')));
+  const BODY_MAX = 20000;                    // só como proteção da base de dados: na prática, sem limite para quem escreve
+  const myName = () => String(S.state.settings.name || S.state.settings.handleName || '').slice(0, 40);
+  const myHandle = () => String(S.state.settings.handleName || '').slice(0, 20);
+
   async function pullInteractions(force) {
     if (!session) return;
     if (inter.status === 'missing' && !force && (inter.skip = (inter.skip + 1) % 10) !== 0) return;      // tabelas em falta: volta a tentar de vez em quando
     const owners = [session.uid, ...cache.following.filter((f) => f.status === 'accepted').map((f) => f.uid)], list = owners.join(',');
-    let fl, cm;
+    let fl, cm, cf = [];
     try {
       fl = (await rest('GET', 'activity_flows', `select=owner_id,activity_key,user_id,author_name,created_at&owner_id=in.(${list})&order=created_at.asc&limit=3000`)) || [];
-      cm = (await rest('GET', 'activity_comments', `select=id,owner_id,activity_key,user_id,author_name,body,created_at&owner_id=in.(${list})&order=created_at.asc&limit=2000`)) || [];
+      const oldSel = 'id,owner_id,activity_key,user_id,author_name,body,created_at', extSel = oldSel + ',author_handle,parent_id,mentions';
+      try { cm = (await rest('GET', 'activity_comments', `select=${inter.ext ? extSel : oldSel}&owner_id=in.(${list})&order=created_at.asc&limit=3000`)) || []; }
+      catch (e) { if (inter.ext && e.code !== 'network' && !isMissingTable(e) && isMissingColumn(e)) { inter.ext = false; cm = (await rest('GET', 'activity_comments', `select=${oldSel}&owner_id=in.(${list})&order=created_at.asc&limit=3000`)) || []; } else throw e; }
     } catch (e) {
       if (e.code === 'network') throw e;
       inter.status = isMissingTable(e) ? 'missing' : 'error';          // 'missing' = falta o SQL no servidor; 'error' = falha passageira (volta a tentar)
       return;
     }
+    if (inter.ext && inter.cflowOk) {
+      try { cf = (await rest('GET', 'comment_flows', `select=owner_id,comment_id,user_id,author_name,created_at&owner_id=in.(${list})&limit=5000`)) || []; }
+      catch (e) { if (e.code === 'network') throw e; if (isMissingTable(e)) inter.cflowOk = false; }
+    }
     inter.status = 'ok';
-    const flows = {}, comments = {}, seen = new Set(), fresh = [];
+    const flows = {}, comments = {}, cflows = {}, seen = new Set(), fresh = [];
     for (const r of fl) { ((flows[r.owner_id] = flows[r.owner_id] || {})[r.activity_key] = (flows[r.owner_id] || {})[r.activity_key] || []).push({ u: r.user_id, name: r.author_name || '', at: Date.parse(r.created_at) || 0 }); const k = 'f|' + r.owner_id + '|' + r.activity_key + '|' + r.user_id; seen.add(k); if (inter.known && !inter.known.has(k) && r.owner_id === session.uid && r.user_id !== session.uid) fresh.push({ kind: 'flow', name: r.author_name }); }
-    for (const r of cm) { ((comments[r.owner_id] = comments[r.owner_id] || {})[r.activity_key] = (comments[r.owner_id] || {})[r.activity_key] || []).push({ id: r.id, u: r.user_id, name: r.author_name || '', body: r.body, at: Date.parse(r.created_at) || 0 }); const k = 'c|' + r.id; seen.add(k); if (inter.known && !inter.known.has(k) && r.owner_id === session.uid && r.user_id !== session.uid) fresh.push({ kind: 'comment', name: r.author_name }); }
-    inter.flows = flows; inter.comments = comments; inter.known = seen;
-    for (const f of fresh.slice(0, 3)) hooks.notify(f.kind, { name: f.name || '' });
+    for (const r of cm) {
+      ((comments[r.owner_id] = comments[r.owner_id] || {})[r.activity_key] = (comments[r.owner_id] || {})[r.activity_key] || []).push({ id: r.id, u: r.user_id, name: r.author_name || '', handle: r.author_handle || '', body: r.body, parent: r.parent_id || null, mentions: r.mentions || [], at: Date.parse(r.created_at) || 0 });
+      const k = 'c|' + r.id; seen.add(k); if (inter.known && !inter.known.has(k) && r.owner_id === session.uid && r.user_id !== session.uid) fresh.push({ kind: 'comment', name: r.author_name });
+    }
+    for (const r of cf) (cflows[r.comment_id] = cflows[r.comment_id] || []).push({ u: r.user_id, name: r.author_name || '', at: Date.parse(r.created_at) || 0 });
+    inter.flows = flows; inter.comments = comments; inter.cflows = cflows; inter.known = seen;
+    if (notif.status !== 'ok') for (const f of fresh.slice(0, 3)) hooks.notify(f.kind, { name: f.name || '' });      // sem a tabela de notificações, avisa como antes
   }
-  const interactionsState = () => inter.status;
+  const interactionsState = () => (inter.status === 'ok' && !inter.ext ? 'legacy' : inter.status);    // legacy = falta só o SQL 1.14 (respostas, @, Flows nos comentários)
   const interactionsAvailable = () => inter.status !== 'missing' && !!session;
-  async function recheckInteractions(silent) { try { await pullInteractions(true); } catch (e) { /* sem rede */ } if (!silent) hooks.change(); return inter.status; }
+  async function recheckInteractions(silent) { try { await pullInteractions(true); await pullNotifications(true); } catch (e) { /* sem rede */ } if (!silent) hooks.change(); return interactionsState(); }
+
+  /** Notificações (Flows, comentários, respostas, menções): criadas pelo servidor, lidas só por quem as recebe. */
+  async function pullNotifications(force) {
+    if (!session) return;
+    if (notif.status === 'missing' && !force && (notif.skip = (notif.skip + 1) % 10) !== 0) return;
+    let rows;
+    try { rows = (await rest('GET', 'notifications', 'select=id,from_user,from_name,kind,owner_id,activity_key,comment_id,snippet,created_at,read_at&order=created_at.desc&limit=100')) || []; }
+    catch (e) { if (e.code === 'network') throw e; notif.status = isMissingTable(e) ? 'missing' : 'error'; return; }
+    notif.status = 'ok';
+    const list = rows.map((r) => ({ id: r.id, from: r.from_user, name: r.from_name || '', kind: r.kind, owner: r.owner_id, key: r.activity_key, comment: r.comment_id || null, snippet: r.snippet || '', at: Date.parse(r.created_at) || 0, read: !!r.read_at }));
+    const fresh = notif.known ? list.filter((n) => !notif.known.has(n.id) && !n.read) : [];
+    notif.list = list; notif.known = new Set(list.map((n) => n.id));
+    for (const n of fresh.slice(0, 3)) hooks.notify(n.kind, { name: n.name }, n);
+    hooks.badge();
+  }
+  const personByUid = (uid) => cache.following.find((f) => f.uid === uid) || null;
+  const notifications = () => notif.list;
+  const notificationsState = () => notif.status;
+  const unreadCount = () => notif.list.filter((n) => !n.read).length;
+  async function markRead(id) {
+    const n = notif.list.find((x) => x.id === id);
+    if (!n || n.read) return;
+    n.read = true; hooks.badge();
+    try { await rest('PATCH', 'notifications', `id=eq.${id}`, { read_at: new Date().toISOString() }); } catch (e) { n.read = false; hooks.badge(); }
+  }
+  async function markAllRead() {
+    if (!session || !notif.list.some((n) => !n.read)) return;
+    const was = notif.list.filter((n) => !n.read); was.forEach((n) => { n.read = true; }); hooks.badge();
+    try { await rest('PATCH', 'notifications', `to_user=eq.${session.uid}&read_at=is.null`, { read_at: new Date().toISOString() }); } catch (e) { was.forEach((n) => { n.read = false; }); hooks.badge(); throw e; }
+  }
+
   /** Que funcionalidades já estão ativas no servidor (o que falta é SQL por correr). */
   async function diagnoseServer() {
     if (!session) return { missing: [], ok: true };
-    const probe = async (table, col) => { try { await rest('GET', table, `select=${col}&limit=1`); return true; } catch (e) { return !isMissingTable(e); } };
+    const probe = async (table, col) => { try { await rest('GET', table, `select=${col}&limit=1`); return true; } catch (e) { return !isMissingTable(e) && !isMissingColumn(e); } };
     const missing = [];
     if (!(await probe('activity_flows', 'activity_key')) || !(await probe('activity_comments', 'id'))) missing.push('Flows e Críticas Elaboradíssimas');
+    else if (!(await probe('activity_comments', 'parent_id,author_handle,mentions')) || !(await probe('comment_flows', 'comment_id')) || !(await probe('notifications', 'id'))) missing.push('Respostas, @menções, Flows nos comentários e notificações');
     if (!(await probe('covers', 'ck'))) missing.push('Capas e textos longos');
     if (wantOff) missing.push('«Quero ler» nos perfis');
     return { missing, ok: !missing.length };
   }
+
+  const commentsOf = (ownerUid, aid) => ((inter.comments[ownerUid] || {})[aid]) || [];
   const activityStats = (ownerUid, aid) => {
-    const fl = ((inter.flows[ownerUid] || {})[aid]) || [], cm = ((inter.comments[ownerUid] || {})[aid]) || [];
+    const fl = ((inter.flows[ownerUid] || {})[aid]) || [], cm = commentsOf(ownerUid, aid);
     return { flows: fl.length, flowed: !!session && fl.some((x) => x.u === session.uid), who: fl.map((x) => x.name).filter(Boolean), comments: cm };
   };
-  const myName = () => String(S.state.settings.name || S.state.settings.handleName || '').slice(0, 40);
+  /** As críticas de uma atividade em árvore: cada crítica com as suas respostas (por ordem). */
+  function threadOf(ownerUid, aid) {
+    const all = commentsOf(ownerUid, aid), ids = new Set(all.map((c) => c.id));
+    const roots = all.filter((c) => !c.parent || !ids.has(c.parent)).map((c) => ({ ...c, replies: all.filter((r) => r.parent === c.id) }));
+    return { roots, total: all.length };
+  }
+  const commentStats = (commentId) => { const fl = inter.cflows[commentId] || []; return { n: fl.length, flowed: !!session && fl.some((x) => x.u === session.uid), who: fl.map((x) => x.name).filter(Boolean) }; };
+
+  /** Quem se pode identificar com «@»: quem sigo (aprovado), o dono da atividade e quem já escreveu nela. */
+  function mentionCandidates(prefix, ownerUid, aid, all) {
+    const p = String(prefix || '').toLowerCase(), out = new Map(), me = session && session.uid;
+    const add = (uid, handle, name) => { if (!uid || uid === me || !handle || out.has(uid)) return; out.set(uid, { uid, handle, name: name || handle }); };
+    for (const f of cache.following) if (f.status === 'accepted') add(f.uid, String(f.id || '').split('#')[0], f.name);
+    for (const c of commentsOf(ownerUid, aid)) add(c.u, c.handle, c.name);
+    const list = [...out.values()].filter((x) => !p || x.handle.toLowerCase().startsWith(p) || x.name.toLowerCase().startsWith(p)).sort((a, b) => a.handle.localeCompare(b.handle));
+    return all ? list : list.slice(0, 6);
+  }
+  function resolveMentions(text, ownerUid, aid) {
+    const people = new Map(mentionCandidates('', ownerUid, aid, true).map((x) => [x.handle.toLowerCase(), x.uid])), out = new Set();
+    for (const m of String(text || '').matchAll(/@([A-Za-z0-9_]{3,16})/g)) { const u = people.get(m[1].toLowerCase()); if (u) out.add(u); }
+    return [...out].slice(0, 8);
+  }
+
   async function toggleFlow(ownerUid, aid) {
     if (!session) return;
     const owner = (inter.flows[ownerUid] = inter.flows[ownerUid] || {}), arr = (owner[aid] = owner[aid] || []), mine = arr.findIndex((x) => x.u === session.uid);
@@ -401,19 +474,30 @@
     if (inter.known) inter.known.add('f|' + ownerUid + '|' + aid + '|' + session.uid);
     hooks.change();
   }
-  async function addComment(ownerUid, aid, body) {
-    body = String(body || '').trim().slice(0, 600);
+  /** Flow num comentário (precisa do SQL 1.14). */
+  async function toggleCommentFlow(ownerUid, commentId) {
+    if (!session) return;
+    const arr = (inter.cflows[commentId] = inter.cflows[commentId] || []), mine = arr.findIndex((x) => x.u === session.uid);
+    if (mine >= 0) { await rest('DELETE', 'comment_flows', `comment_id=eq.${commentId}&user_id=eq.${session.uid}`); arr.splice(mine, 1); }
+    else { await rest('POST', 'comment_flows', 'on_conflict=comment_id,user_id', { comment_id: commentId, owner_id: ownerUid, user_id: session.uid, author_name: myName() }, 'resolution=ignore-duplicates'); arr.push({ u: session.uid, name: myName(), at: Date.now() }); }
+    hooks.change();
+  }
+  /** Publica uma crítica (ou uma resposta, com opts.parent). Sem limite prático de tamanho. */
+  async function addComment(ownerUid, aid, body, opts) {
+    opts = opts || {}; body = String(body || '').trim().slice(0, BODY_MAX);
     if (!session || !body) return null;
-    const rows = await rest('POST', 'activity_comments', '', { owner_id: ownerUid, activity_key: aid, user_id: session.uid, author_name: myName(), body }, 'return=representation');
+    const row = { owner_id: ownerUid, activity_key: aid, user_id: session.uid, author_name: myName(), body }, mentions = inter.ext ? resolveMentions(body, ownerUid, aid) : [];
+    if (inter.ext) { row.author_handle = myHandle(); if (opts.parent) row.parent_id = opts.parent; if (mentions.length) row.mentions = mentions; }
+    const rows = await rest('POST', 'activity_comments', '', row, 'return=representation');
     const r = Array.isArray(rows) ? rows[0] : rows;
-    if (r) { const arr = ((inter.comments[ownerUid] = inter.comments[ownerUid] || {})[aid] = (inter.comments[ownerUid] || {})[aid] || []); arr.push({ id: r.id, u: session.uid, name: myName(), body, at: Date.parse(r.created_at) || Date.now() }); if (inter.known) inter.known.add('c|' + r.id); }
+    if (r) { const arr = ((inter.comments[ownerUid] = inter.comments[ownerUid] || {})[aid] = (inter.comments[ownerUid] || {})[aid] || []); arr.push({ id: r.id, u: session.uid, name: myName(), handle: myHandle(), body, parent: row.parent_id || null, mentions, at: Date.parse(r.created_at) || Date.now() }); if (inter.known) inter.known.add('c|' + r.id); }
     hooks.change();
     return r;
   }
   async function deleteComment(ownerUid, aid, id) {
     await rest('DELETE', 'activity_comments', `id=eq.${id}`);
-    const arr = ((inter.comments[ownerUid] || {})[aid]) || [], i = arr.findIndex((c) => c.id === id);
-    if (i >= 0) arr.splice(i, 1);
+    const arr = ((inter.comments[ownerUid] || {})[aid]) || [];
+    for (let i = arr.length - 1; i >= 0; i--) if (arr[i].id === id || arr[i].parent === id) arr.splice(i, 1);      // apagar uma crítica apaga as respostas
     hooks.change();
   }
 
@@ -492,7 +576,7 @@
   RF.remote = {
     configured, signedIn: () => !!(session && state.user), state, cache, RemoteError, explain,
     signUp, signIn, signOut, deleteAccount, diagnose, restore, pull, pushNow, schedulePush, follow, unfollow, removeFollower, respond,
-    relation, sectionsOf, feed, recommendations, rankingPeople, loadCovers, loadKeys, person: byHandle, api, freshToken, interactionsAvailable, interactionsState, recheckInteractions, diagnoseServer, activityStats, toggleFlow, addComment, deleteComment, verifyPassword, vaultGet, vaultPut, vaultDelete, startPolling, stopPolling,
+    relation, sectionsOf, feed, recommendations, rankingPeople, loadCovers, loadKeys, person: byHandle, api, freshToken, interactionsAvailable, interactionsState, recheckInteractions, diagnoseServer, notifications, notificationsState, unreadCount, personByUid, markRead, markAllRead, threadOf, commentStats, mentionCandidates, resolveMentions, toggleCommentFlow, activityStats, toggleFlow, addComment, deleteComment, verifyPassword, vaultGet, vaultPut, vaultDelete, startPolling, stopPolling,
     setHooks: (h) => { hooks = { ...hooks, ...h }; }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

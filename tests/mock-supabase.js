@@ -5,8 +5,8 @@ const uuid = () => crypto.randomUUID();
 
 function createMock(opts = {}) {
   const key = opts.key || 'test-key';
-  const db = { users: new Map(), tokens: new Map(), refresh: new Map(), profiles: new Map(), follows: [], shared: new Map(), covers: new Map(), vault: new Map(), flows: [], comments: [] };
-  const flags = { confirmEmails: !!opts.confirmEmails, down: false, invite: opts.invite || '', noCovers: false, noVault: false, noWant: false, noInter: false, interError: false };
+  const db = { users: new Map(), tokens: new Map(), refresh: new Map(), profiles: new Map(), follows: [], shared: new Map(), covers: new Map(), vault: new Map(), flows: [], comments: [], cflows: [], notifs: [] };
+  const flags = { confirmEmails: !!opts.confirmEmails, down: false, invite: opts.invite || '', noCovers: false, noVault: false, noWant: false, noInter: false, interError: false, legacyInter: false, noCflows: false, noNotif: false };
   const log = [];
 
   const res = (status, body) => ({ ok: status >= 200 && status < 300, status, text: async () => (body === undefined || body === null ? '' : JSON.stringify(body)) });
@@ -23,6 +23,13 @@ function createMock(opts = {}) {
   const canView = (viewer, target, section) => {
     const f = rel(viewer, target), p = db.profiles.get(target);
     return !!(f && f.status === 'accepted' && p && p.privacy && p.privacy[section] === true);
+  };
+  // «Servidor»: as notificações são criadas por triggers no SQL (docs/supabase-update-1.14.0.sql); aqui replica-se a mesma lógica.
+  const canSeeActivity = (uid, owner) => { if (uid === owner) return true; const f = db.follows.find((x) => x.follower_id === uid && x.followee_id === owner && x.status === 'accepted'), p = db.profiles.get(owner); return !!(f && p && p.privacy && p.privacy.activity === true); };
+  const pushNotif = (to, from, name, kind, owner, key, comment, snippet) => {
+    if (!to || to === from) return;
+    if ((kind === 'flow' || kind === 'cflow') && db.notifs.some((n) => n.to_user === to && n.from_user === from && n.kind === kind && n.owner_id === owner && n.activity_key === key && (n.comment_id || '') === (comment || ''))) return;
+    db.notifs.push({ id: 'n' + (db.notifs.length + 1) + '-' + Math.random().toString(16).slice(2, 8), to_user: to, from_user: from, from_name: String(name || '').slice(0, 40), kind, owner_id: owner, activity_key: key, comment_id: comment || null, snippet: String(snippet || '').replace(/\s+/g, ' ').slice(0, 140), created_at: new Date().toISOString(), read_at: null });
   };
   const canViewAny = (viewer, target, secs) => {
     const f = rel(viewer, target), p = db.profiles.get(target);
@@ -161,27 +168,57 @@ function createMock(opts = {}) {
       if (flags.interError) { flags.interError = false; return err(500, 'XX000', 'falha passageira'); }
       const isFlow = path.endsWith('flows'), table = isFlow ? db.flows : db.comments;
       const sees = (r) => r.user_id === me || r.owner_id === me || canView(me, r.owner_id, 'activity');   // RLS (select)
+      const EXT = ['author_handle', 'parent_id', 'mentions'];
       if (method === 'GET') {
+        if (!isFlow && flags.legacyInter && EXT.some((c) => String(q.get('select') || '').includes(c))) return err(400, '42703', 'column activity_comments.parent_id does not exist');
         const owners = inList(q.get('owner_id')) || [];
         return res(200, table.filter((r) => owners.includes(r.owner_id) && sees(r)).map((r) => ({ ...r })));
       }
       if (method === 'POST') {
         const r = Array.isArray(body) ? body[0] : body;
         if (!r || r.user_id !== me || !(r.owner_id === me || canView(me, r.owner_id, 'activity'))) return err(403, '42501', 'new row violates row-level security policy');
-        if (isFlow) { if (!table.some((x) => x.owner_id === r.owner_id && x.activity_key === r.activity_key && x.user_id === me)) table.push({ ...r, created_at: new Date().toISOString() }); return res(201); }
-        if (!r.body || r.body.length > 600) return err(400, '23514', 'check violation');
-        const row = { ...r, id: 'c' + (table.length + 1) + '-' + Math.random().toString(16).slice(2, 8), created_at: new Date().toISOString() }; table.push(row);
+        if (isFlow) { if (!table.some((x) => x.owner_id === r.owner_id && x.activity_key === r.activity_key && x.user_id === me)) { table.push({ ...r, created_at: new Date().toISOString() }); pushNotif(r.owner_id, me, r.author_name, 'flow', r.owner_id, r.activity_key, null, ''); } return res(201); }
+        if (flags.legacyInter && EXT.some((c) => c in r)) return err(400, '42703', 'column of relation "activity_comments" does not exist');
+        if (!r.body || r.body.length > 20000) return err(400, '23514', 'check violation');
+        if (r.parent_id) { const p = table.find((x) => x.id === r.parent_id); if (!p || p.owner_id !== r.owner_id || p.activity_key !== r.activity_key || p.parent_id) return p0001('bad_parent'); }
+        const row = { author_handle: '', parent_id: null, mentions: [], ...r, id: 'c' + (table.length + 1) + '-' + Math.random().toString(16).slice(2, 8), created_at: new Date().toISOString() }; table.push(row);
+        const snip = row.body, done = [];
+        if (row.parent_id) { const pa = table.find((x) => x.id === row.parent_id).user_id; if (pa !== me) { pushNotif(pa, me, row.author_name, 'reply', row.owner_id, row.activity_key, row.id, snip); done.push(pa); } }
+        for (const mu of row.mentions || []) if (mu !== me && !done.includes(mu) && canSeeActivity(mu, row.owner_id)) { pushNotif(mu, me, row.author_name, 'mention', row.owner_id, row.activity_key, row.id, snip); done.push(mu); }
+        if (row.owner_id !== me && !done.includes(row.owner_id)) pushNotif(row.owner_id, me, row.author_name, 'comment', row.owner_id, row.activity_key, row.id, snip);
         return res(201, [row]);
       }
       if (method === 'DELETE') {
-        const keep = [];
+        const keep = [], gone = new Set();
         for (const r of table) {
           const hit = (q.get('id') ? r.id === eq(q.get('id')) : (r.owner_id === eq(q.get('owner_id')) && r.activity_key === eq(q.get('activity_key')) && r.user_id === eq(q.get('user_id'))));
           const mayDelete = isFlow ? r.user_id === me : (r.user_id === me || r.owner_id === me);
-          if (!(hit && mayDelete)) keep.push(r);
+          if (hit && mayDelete) gone.add(r.id); else keep.push(r);
         }
+        if (!isFlow) { const k2 = keep.filter((r) => !(r.parent_id && gone.has(r.parent_id))); keep.length = 0; keep.push(...k2); db.cflows = db.cflows.filter((f) => keep.some((c) => c.id === f.comment_id)); }
         table.length = 0; table.push(...keep); return res(204);
       }
+    }
+    if (path === '/rest/v1/comment_flows') {
+      if (flags.noInter || flags.noCflows) return err(404, 'PGRST205', 'Could not find the table in the schema cache');
+      if (method === 'GET') { const owners = inList(q.get('owner_id')) || []; return res(200, db.cflows.filter((r) => owners.includes(r.owner_id) && (r.user_id === me || r.owner_id === me || canView(me, r.owner_id, 'activity'))).map((r) => ({ ...r }))); }
+      if (method === 'POST') {
+        const r = Array.isArray(body) ? body[0] : body, c = db.comments.find((x) => x.id === (r && r.comment_id));
+        if (!c) return p0001('comment_not_found');
+        if (r.user_id !== me || !(c.owner_id === me || canView(me, c.owner_id, 'activity'))) return err(403, '42501', 'new row violates row-level security policy');
+        if (!db.cflows.some((x) => x.comment_id === c.id && x.user_id === me)) { db.cflows.push({ comment_id: c.id, owner_id: c.owner_id, user_id: me, author_name: r.author_name || '', created_at: new Date().toISOString() }); pushNotif(c.user_id, me, r.author_name, 'cflow', c.owner_id, c.activity_key, c.id, c.body); }
+        return res(201);
+      }
+      if (method === 'DELETE') { db.cflows = db.cflows.filter((x) => !(x.comment_id === eq(q.get('comment_id')) && x.user_id === me)); return res(204); }
+    }
+    if (path === '/rest/v1/notifications') {
+      if (flags.noNotif || flags.noInter) return err(404, 'PGRST205', 'Could not find the table in the schema cache');
+      if (method === 'GET') return res(200, db.notifs.filter((n) => n.to_user === me).sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).slice(0, 100).map((n) => ({ ...n })));
+      if (method === 'PATCH') {
+        for (const n of db.notifs) if (n.to_user === me && (q.get('id') ? n.id === eq(q.get('id')) : (q.get('to_user') === 'eq.' + me && q.get('read_at') === 'is.null' && !n.read_at))) n.read_at = (body && body.read_at) || new Date().toISOString();
+        return res(204);
+      }
+      if (method === 'DELETE') { db.notifs = db.notifs.filter((n) => !(n.to_user === me && (q.get('id') ? n.id === eq(q.get('id')) : true))); return res(204); }
     }
     if (path === '/rest/v1/vault') {
       if (flags.noVault) return err(404, 'PGRST205', "Could not find the table 'public.vault' in the schema cache");

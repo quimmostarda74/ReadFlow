@@ -619,6 +619,8 @@ const walk = (n, out = []) => { if (n && n.nodeType === 1) { out.push(n); n.chil
   const realToast = RF.ui.toastAchievements, toasts = []; RF.ui.toastAchievements = (a) => toasts.push(...a.map((x) => x.name));
   M.db.flows.push({ owner_id: meId, activity_key: 'w' + sessN.start, user_id: mariaId, author_name: 'Maria', created_at: new Date().toISOString() });
   M.db.comments.push({ id: 'cm-in', owner_id: meId, activity_key: 'w' + sessN.start, user_id: mariaId, author_name: 'Maria', body: 'Crítica da Maria', created_at: new Date().toISOString() });
+  const nowIso = new Date().toISOString();   // (no servidor real são os «triggers» do SQL que criam as notificações)
+  M.db.notifs.push({ id: 'n-f1', to_user: meId, from_user: mariaId, from_name: 'Maria', kind: 'flow', owner_id: meId, activity_key: 'w' + sessN.start, comment_id: null, snippet: '', created_at: nowIso, read_at: null }, { id: 'n-c1', to_user: meId, from_user: mariaId, from_name: 'Maria', kind: 'comment', owner_id: meId, activity_key: 'w' + sessN.start, comment_id: 'cm-in', snippet: 'Crítica da Maria', created_at: nowIso, read_at: null });
   await R.pull(true); RF.ui.toastAchievements = realToast;
   must9(toasts.some((x) => /deu um Flow/.test(x)) && toasts.some((x) => /Crítica Elaboradíssima/.test(x)), 'avisos de Flow e crítica recebidos: ' + toasts);
   const myStat = R.activityStats(meId, 'w' + sessN.start); must9(myStat.flows === 1 && myStat.comments.length === 1 && myStat.comments[0].body === 'Crítica da Maria', 'os meus Flows e críticas');
@@ -767,6 +769,101 @@ const walk = (n, out = []) => { if (n && n.nodeType === 1) { out.push(n); n.chil
   await R.pull(true); await sleep(60); must13(mainEl() === m2 && !/Novidade 14/.test(text(roots[0])), 'a escrever: não redesenha (nem apaga o que se escreve)');
   doc.activeElement = null; await R.pull(true); await sleep(60); must13(mainEl() !== m2 && /Novidade 14/.test(text(roots[0])), 'quando deixa de escrever, a novidade aparece na leitura seguinte');
   ok('leitura periódica do servidor: só redesenha se houver novidades, nunca a quem está a escrever, e mantém a posição na página');
+
+
+  // ===== Versão 1.14 =====
+  RF.ui.closeAll(); roots[1].children = []; doc.activeElement = null; R.api.resetInter();
+  const must14 = (c, m) => { if (!c) throw new Error(m); };
+  M.db.notifs.length = 0;                     // (começa limpo: os testes antigos deixaram avisos de exemplo)
+  for (let i = M.db.flows.length - 1; i >= 0; i--) if (M.db.flows[i].owner_id === meId && M.db.flows[i].user_id === mariaId) M.db.flows.splice(i, 1);   // idem para o Flow de exemplo da Maria
+  const sent14 = [], bg14 = [];
+  globalThis.readflowApp = { notify: async (m) => { sent14.push(m); return true; }, setBackground: async (on) => { bg14.push(on); return on; }, getVersion: async () => '1.14.0', checkUpdates: async () => ({}), onUpdateStatus() {}, copyText: async () => true };
+  const tokM = 'tok-maria-14'; M.db.tokens.set(tokM, mariaId);
+  const asMaria = async (method, table, query, body, prefer) => { const r = await M.fetch(`${RF.config.supabaseUrl}/rest/v1/${table}${query ? '?' + query : ''}`, { method, headers: { apikey: M.key, Authorization: 'Bearer ' + tokM, 'Content-Type': 'application/json', ...(prefer ? { Prefer: prefer } : {}) }, body: body ? JSON.stringify(body) : undefined }); const raw = await r.text(); let parsed = null; try { parsed = raw ? JSON.parse(raw) : null; } catch (e) { parsed = null; } return { status: r.status, body: parsed }; };
+  M.db.profiles.get(mariaId).privacy.activity = true; M.follow(mariaId, meId, 'accepted'); S.state.settings.privacy.activity = true; await R.pushNow(true);
+  const myKey = 'w' + sessN.start, whenMaria = Date.now() - 777;
+  M.db.shared.set(`${mariaId}|activity`, { user_id: mariaId, section: 'activity', payload: [{ book: 'Livro da Maria', minutes: 9, pages: 6, when: whenMaria, unlocked: [] }] });
+  await R.pull(true); await sleep(40);       // estado conhecido: o que vier a seguir é novidade
+  // (1) o servidor cria as notificações; a app mostra-as e avisa
+  const unfocused = document.hasFocus; document.hasFocus = () => false;
+  let r14 = await asMaria('POST', 'activity_flows', '', { owner_id: meId, activity_key: myKey, user_id: mariaId, author_name: 'Maria' }, 'resolution=ignore-duplicates'); must14(r14.status === 201, 'Maria dá um Flow');
+  r14 = await asMaria('POST', 'activity_comments', '', { owner_id: meId, activity_key: myKey, user_id: mariaId, author_name: 'Maria', author_handle: 'maria', body: 'Olá, adorei esta leitura!' }, 'return=representation'); const mariaRoot = r14.body[0];
+  await R.pull(true); await sleep(60);
+  must14(R.notifications().some((n) => n.kind === 'flow' && n.owner === meId && n.key === myKey) && R.notifications().some((n) => n.kind === 'comment' && n.comment === mariaRoot.id), 'notificações de Flow e de comentário');
+  must14(sent14.some((m) => /Maria.*Flow/.test(m.body)) && sent14.some((m) => /Maria.*Crítica Elaboradíssima/.test(m.body) && /adorei/.test(m.body)), 'aviso do Windows com o nome e um excerto: ' + JSON.stringify(sent14.map((x) => x.body)));
+  must14(R.unreadCount() >= 2, 'por ler: ' + R.unreadCount());
+  // eu respondo e identifico a Maria com «@»; ela responde-me, identifica-me e dá Flow à minha crítica
+  const mine = await R.addComment(meId, myKey, '@maria obrigado! Esta é a minha resposta.', { parent: mariaRoot.id });
+  must14(mine && M.db.comments.find((c) => c.id === mine.id).parent_id === mariaRoot.id && M.db.comments.find((c) => c.id === mine.id).mentions.includes(mariaId), 'resposta com menção guardada');
+  must14(M.db.notifs.some((n) => n.to_user === mariaId && n.kind === 'reply' && n.comment_id === mine.id) && !M.db.notifs.some((n) => n.to_user === meId && n.from_user === meId), 'a Maria é avisada da resposta; ninguém é avisado das suas próprias ações');
+  const myRoot = await R.addComment(meId, myKey, 'A minha própria crítica a esta leitura.');
+  r14 = await asMaria('POST', 'activity_comments', '', { owner_id: meId, activity_key: myKey, user_id: mariaId, author_name: 'Maria', author_handle: 'maria', body: 'De nada, @tester!', parent_id: myRoot.id, mentions: [meId] }, 'return=representation'); const mariaReply = r14.body[0];
+  r14 = await asMaria('POST', 'activity_comments', '', { owner_id: mariaId, activity_key: 'w' + whenMaria, user_id: mariaId, author_name: 'Maria', author_handle: 'maria', body: '@tester vê esta leitura!', mentions: [meId] }, 'return=representation'); const mariaOwn = r14.body[0];
+  await asMaria('POST', 'comment_flows', '', { comment_id: mine.id, owner_id: meId, user_id: mariaId, author_name: 'Maria' }, 'resolution=ignore-duplicates');
+  await R.pull(true); await sleep(60);
+  const kinds = R.notifications().map((n) => n.kind).sort().join();
+  must14(['flow', 'comment', 'reply', 'mention', 'cflow'].every((k) => R.notifications().some((n) => n.kind === k)), 'os cinco tipos de notificação chegam: ' + kinds);
+  const menNotif = R.notifications().find((n) => n.kind === 'mention'); must14(menNotif.owner === mariaId && menNotif.key === 'w' + whenMaria && menNotif.comment === mariaOwn.id && /vê esta leitura/.test(menNotif.snippet), 'menção na atividade da Maria leva à atividade e à crítica certas');
+  document.hasFocus = () => true; const toasts14 = [], realT14 = RF.ui.toastAchievements; RF.ui.toastAchievements = (a) => toasts14.push(...a);
+  await asMaria('POST', 'comment_flows', '', { comment_id: mariaOwn.id, owner_id: mariaId, user_id: mariaId, author_name: 'Maria' }); await asMaria('POST', 'activity_comments', '', { owner_id: meId, activity_key: myKey, user_id: mariaId, author_name: 'Maria', author_handle: 'maria', body: 'Mais uma resposta', parent_id: myRoot.id }, 'return=representation');
+  await R.pull(true); RF.ui.toastAchievements = realT14; document.hasFocus = unfocused;
+  must14(toasts14.some((a) => /respondeu à tua Crítica/.test(a.name) && /^post:/.test(a.go || '')), 'com a app à frente, o aviso é interno e leva à atividade: ' + JSON.stringify(toasts14.map((x) => x.name)));
+  ok('notificações criadas pelo servidor (Flow, crítica, resposta, @menção, Flow numa crítica): aviso do Windows com excerto, aviso interno clicável e ninguém é avisado de si próprio');
+  // (2) aba «Notificações»
+  RF.app.go('notifications'); await sleep(30); let nt = text(roots[0]);
+  for (const w of ['deu um Flow à tua atividade', 'Crítica Elaboradíssima na tua atividade', 'respondeu à tua Crítica Elaboradíssima', 'identificou-te numa Crítica Elaboradíssima', 'deu um Flow à tua Crítica Elaboradíssima']) must14(nt.includes(w), 'a aba mostra: ' + w);
+  must14(/Marcar tudo como lido/.test(nt) && walk(roots[0]).filter((n) => cls1(n, 'notif-row') && cls1(n, 'unread')).length === R.unreadCount(), 'por ler destacadas');
+  must14(walk(roots[0]).some((n) => ((n.attrs && n.attrs.id) === 'notif-badge' || n.id === 'notif-badge') && text(n).trim() === String(R.unreadCount())), 'contador no menu lateral: ' + R.unreadCount() + ' | ' + walk(roots[0]).filter((n) => cls1(n, 'nav-badge')).map((n) => text(n)).join());
+  const replyRow = walk(roots[0]).find((n) => cls1(n, 'notif-row') && /respondeu à tua Crítica/.test(text(n))); replyRow.listeners.click[0](); await sleep(120);
+  must14(/Críticas Elaboradíssimas/.test(text(roots[0])) && walk(roots[0]).some((n) => cls1(n, 'comment') && cls1(n, 'hl')), 'clicar leva à atividade com a crítica em destaque');
+  const replyN = R.notifications().find((n) => n.kind === 'reply'); must14(replyN.read && M.db.notifs.find((n) => n.id === replyN.id).read_at, 'e fica lida (também no servidor)');
+  RF.app.go('notifications'); await sleep(20); clickBtn(roots[0], 'Marcar tudo como lido'); await sleep(120);
+  must14(R.unreadCount() === 0 && M.db.notifs.filter((n) => n.to_user === meId).every((n) => n.read_at), 'marcar tudo como lido');
+  ok('aba «Notificações»: lista com todos os tipos, contador no menu, abrir leva à atividade e à crítica certas, marcar como lida (uma ou todas)');
+  // (3) respostas sem limite, Flow nos comentários e @
+  RF.app.go('post:' + meId + ':' + myKey + ':' + mariaRoot.id); await sleep(60);
+  const firstReply = walk(roots[0]).find((n) => n.tagName === 'BUTTON' && cls1(n, 'tiny-btn') && /Responder/.test(text(n))); must14(firstReply, 'botão «Responder» em cada crítica');
+  firstReply.listeners.click[0](); await sleep(30);
+  const form14 = walk(roots[0]).find((n) => cls1(n, 'replies') && walk(n).some((c) => c.tagName === 'TEXTAREA')), ta14 = walk(form14).find((n) => n.tagName === 'TEXTAREA');
+  must14(!('maxlength' in (ta14.attrs || {})), 'sem limite de caracteres no campo');
+  const LONG14 = '@maria ' + 'Uma resposta bem comprida. '.repeat(120); ta14.value = LONG14; clickBtn(form14, 'Responder'); await sleep(150);
+  const repl = M.db.comments.find((c) => c.parent_id === mariaRoot.id && c.user_id === meId && c.body.length > 3000); must14(repl && repl.body.length === LONG14.trim().length && repl.mentions.includes(mariaId), 'uma resposta de mais de 3000 caracteres (muito acima dos antigos 600) com menção');
+  must14(walk(roots[0]).some((n) => cls1(n, 'mention') && /@maria/.test(text(n))), 'a menção aparece realçada');
+  const nest = walk(roots[0]).filter((n) => cls1(n, 'replies')); must14(nest.some((n) => /Uma resposta bem comprida/.test(text(n))), 'respostas aparecem por baixo da crítica');
+  const big = await R.addComment(meId, myKey, 'x'.repeat(20500)); must14(M.db.comments.find((c) => c.id === big.id).body.length === 20000, 'o teto técnico de 20 000 caracteres só protege a base de dados');
+  const cflow = walk(roots[0]).find((n) => n.tagName === 'BUTTON' && cls1(n, 'tiny-btn') && cls1(n, 'flow-btn')); cflow.listeners.click[0](); await sleep(150);
+  must14(M.db.cflows.some((f) => f.user_id === meId), 'Flow num comentário'); must14(walk(roots[0]).some((n) => cls1(n, 'flow-btn') && cls1(n, 'tiny-btn') && cls1(n, 'on')), 'o botão do comentário mostra o meu Flow');
+  await R.deleteComment(meId, myKey, mariaRoot.id); must14(!M.db.comments.some((c) => c.id === mariaRoot.id || c.parent_id === mariaRoot.id), 'apagar uma crítica apaga as respostas');
+  ok('respostas às críticas (sem limite prático de texto), @ realçado, Flow nos comentários e apagar em cascata');
+  // (4) autocompletar «@»
+  const mine2 = await R.addComment(meId, myKey, 'Nova crítica para testar o @'); RF.app.go('post:' + meId + ':' + myKey + ':'); await sleep(40);
+  const rootForm = walk(roots[0]).filter((n) => n.tagName === 'TEXTAREA').pop(); const wrap14 = walk(roots[0]).find((n) => cls1(n, 'mention-wrap') && walk(n).includes(rootForm)), list14 = walk(wrap14).find((n) => cls1(n, 'mention-list'));
+  const type14 = (val) => { rootForm.value = val; rootForm.selectionStart = val.length; rootForm.listeners.input.forEach((f) => f({})); };
+  type14('Olá @ma'); must14(cls1(list14, 'open') && /Maria/.test(text(list14)) && /@maria/.test(text(list14)), 'lista de sugestões ao escrever «@ma»');
+  type14('Olá @zzz'); must14(!cls1(list14, 'open'), 'sem sugestões, a lista fecha'); type14('Olá @pe'); must14(!cls1(list14, 'open'), 'só contas que sigo (o Pedro só me segue a mim)');
+  type14('Olá @ma'); rootForm.listeners.keydown.forEach((f) => f({ key: 'Enter', preventDefault() {} })); must14(rootForm.value === 'Olá @maria ', 'Enter escolhe a sugestão: ' + rootForm.value);
+  type14('Olá @ma'); rootForm.listeners.keydown.forEach((f) => f({ key: 'Escape', preventDefault() {} })); must14(!cls1(list14, 'open'), 'Esc fecha a lista');
+  type14('email@exemplo.pt'); must14(!cls1(list14, 'open'), '«@» no meio de uma palavra não abre a lista');
+  ok('autocompletar «@»: sugere só quem sigo (e quem já comentou), setas/Enter/Esc, e não abre dentro de palavras');
+  // (5) servidor sem o SQL 1.14 e opções
+  M.flags.legacyInter = true; R.api.resetInter(); await R.pull(true); must14(R.interactionsState() === 'legacy', 'sem as colunas novas: modo antigo');
+  RF.app.go('post:' + meId + ':' + myKey + ':'); await sleep(40); must14(/Para responder, identificar com «@»/.test(text(roots[0])) && !walk(roots[0]).some((n) => n.tagName === 'BUTTON' && cls1(n, 'tiny-btn')), 'avisa o que falta e esconde o que não funciona');
+  const legacyC = await R.addComment(meId, myKey, 'Crítica no modo antigo'); must14(legacyC && !('parent_id' in M.db.comments.find((c) => c.id === legacyC.id)) || M.db.comments.find((c) => c.id === legacyC.id).parent_id === null, 'continua a ser possível criticar');
+  M.flags.legacyInter = false; R.api.resetInter(); M.flags.noNotif = true; await R.pull(true); must14(R.notificationsState() === 'missing', 'sem a tabela das notificações'); RF.app.go('notifications'); await sleep(20); must14(/As notificações ainda não estão ativadas/.test(text(roots[0])), 'a aba explica o que falta');
+  M.flags.noNotif = false; R.api.resetInter(); await R.pull(true); await R.recheckInteractions(true);
+  RF.app.go('friends'); clickBtn(roots[0], 'Privacidade'); const swit = (label) => walk(roots[0]).find((n) => n.tagName === 'LABEL' && text(n).includes(label)) && walk(walk(roots[0]).find((n) => n.tagName === 'LABEL' && text(n).includes(label))).find((n) => n.tagName === 'INPUT');
+  const swAct = swit('Notificações de Flows, respostas e menções'), swBg = swit('Manter o ReadFlow em segundo plano quando fecho a janela'); must14(swAct && swBg, 'opções: notificações de atividade e segundo plano');
+  swBg.checked = false; await swBg.listeners.change[0]({ target: swBg }); must14(S.state.settings.keepInBackground === false && bg14[bg14.length - 1] === false, 'desligar o segundo plano avisa o programa');
+  swBg.checked = true; await swBg.listeners.change[0]({ target: swBg }); must14(bg14[bg14.length - 1] === true, 'e volta a ligar');
+  const docSet = RF.sync.buildDoc().settings; must14(!('keepInBackground' in docSet) && docSet.activityNotifs === true, 'o segundo plano é só deste computador (não vai para a nuvem)');
+  swAct.checked = false; await swAct.listeners.change[0]({ target: swAct }); sent14.length = 0; document.hasFocus = () => false;
+  await asMaria('POST', 'activity_flows', '', { owner_id: meId, activity_key: 'w1', user_id: mariaId, author_name: 'Maria' }, 'resolution=ignore-duplicates'); await R.pull(true);
+  must14(sent14.length === 0 && R.notifications().some((n) => n.key === 'w1'), 'com as notificações desligadas não há aviso (a aba continua a mostrar tudo)'); document.hasFocus = unfocused; S.state.settings.activityNotifs = true;
+  const mainSrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'main.js'), 'utf8'), preSrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'preload.js'), 'utf8'), cssSrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'app', 'css', 'style.css'), 'utf8');
+  must14(/keepBackground/.test(mainSrc) && /mainWindow\.on\('close'/.test(mainSrc) && /requestSingleInstanceLock/.test(mainSrc) && /new Tray/.test(mainSrc) && /app:set-background/.test(mainSrc) && /setBackground/.test(preSrc), 'programa principal: esconder ao fechar (se ligado), ícone junto ao relógio, uma só instância');
+  must14(/\.gh-link \{[^}]*background: #111[^}]*color: #fff/.test(cssSrc), 'botão do GitHub a preto');
+  delete globalThis.readflowApp;
+  ok('sem o SQL 1.14 a app avisa e continua; opções (notificações de atividade, segundo plano só neste computador); botão do GitHub preto; programa principal');
 
   // Perfil visto por um seguidor: 5 miniaturas + "Ver mais", estatísticas e atividade
   for (let i = 0; i < 8; i++) await S.saveBook(S.newBook({ title: 'Fav ' + i, author: 'A', status: 'finished', favorite: true, totalPages: 100 }));

@@ -21,5 +21,6 @@ contextBridge.exposeInMainWorld('readflowApp', {
   copyText: (text) => ipcRenderer.invoke('app:copy', String(text)),
   notify: (p) => ipcRenderer.invoke('app:notify', { title: String((p && p.title) || ''), body: String((p && p.body) || '') }),
   installUpdate: () => ipcRenderer.invoke('app:install-update'),
+  setBackground: (on) => ipcRenderer.invoke('app:set-background', !!on),
   onUpdateStatus: (callback) => { ipcRenderer.on('updater:status', (_event, payload) => callback(payload)); }
 });

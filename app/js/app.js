@@ -7,7 +7,7 @@
   const { h, icon } = UI;
 
   const NAV = [['home', 'Início', 'home'], ['library', 'Estante', 'book'], ['stats', 'Estatísticas', 'chart'], ['achievements', 'Conquistas', 'trophy'],
-    ['rankings', 'Rankings', 'crown'], ['recommended', 'Recomendados', 'gift'], ['friends', 'Amigos', 'users'], ['profile', 'Perfil', 'user'], ['howto', 'Como usar', 'help'], ['updates', 'Atualizações', 'download']];
+    ['rankings', 'Rankings', 'crown'], ['recommended', 'Recomendados', 'gift'], ['friends', 'Amigos', 'users'], ['notifications', 'Notificações', 'bell'], ['profile', 'Perfil', 'user'], ['howto', 'Como usar', 'help'], ['updates', 'Atualizações', 'download']];
   let route = 'home';
   let sideClock = null;
 
@@ -58,6 +58,7 @@
     if (r.startsWith('book:')) return RF.views.bookView(r.slice(5));
     if (r.startsWith('friendlist:')) { const rest = r.slice(11), i = rest.lastIndexOf(':'); return RF.views.friendListView(rest.slice(0, i), rest.slice(i + 1)); }
     if (r.startsWith('friend:')) return RF.views.friendView(r.slice(7));
+    if (r.startsWith('post:')) { const p = r.split(':'); return RF.views.postView(p[1], p[2], p[3] || null); }
     return RF.views[r]();
   }
 
@@ -67,8 +68,8 @@
     const previous = document.getElementById('main');
     const keepScroll = previous && renderedRoute === route ? previous.scrollTop : 0;      // o mesmo ecrã redesenhado fica no mesmo sítio
     const main = h('main', { id: 'main' });
-    const base = route.startsWith('book:') ? 'library' : route.startsWith('friend') ? 'friends' : route;
-    const sess = RF.session, st = S.state;
+    const base = route.startsWith('book:') ? 'library' : route.startsWith('friend') ? 'friends' : route.startsWith('post:') ? 'notifications' : route;
+    const sess = RF.session, st = S.state, unreadNow = RF.remote && RF.remote.signedIn() ? RF.remote.unreadCount() : 0;
 
     sideClock = null;
     const banner = sess.active ? (() => {
@@ -79,7 +80,8 @@
 
     const side = h('aside', { class: 'sidebar' },
       h('div', { class: 'brand' }, h('img', { src: 'icon.png', alt: '' }), h('span', { class: 'serif' }, 'ReadFlow')),
-      h('nav', null, ...NAV.map(([key, label, ic]) => h('button', { class: 'nav-btn' + (base === key ? ' on' : ''), onClick: () => app.go(key) }, icon(ic, 18), key === 'library' ? app.libName() : t(label), key === 'updates' && st.settings.lastSeenVersion !== RF.changelog.current ? h('span', { class: 'nav-dot' }) : null))),
+      h('nav', null, ...NAV.map(([key, label, ic]) => h('button', { class: 'nav-btn' + (base === key ? ' on' : ''), onClick: () => app.go(key) }, icon(ic, 18), key === 'library' ? app.libName() : t(label), key === 'updates' && st.settings.lastSeenVersion !== RF.changelog.current ? h('span', { class: 'nav-dot' }) : null,
+        key === 'notifications' ? h('span', { class: 'nav-badge', id: 'notif-badge', style: unreadNow ? {} : { display: 'none' } }, unreadNow > 99 ? '99+' : String(unreadNow)) : null))),
       h('div', { class: 'grow' }),
       banner,
       sess.active ? null : h('button', { class: 'btn primary block', onClick: () => (st.books.length ? RF.sessionUI.openStart() : RF.dialogs.openBookForm()) },
@@ -110,17 +112,27 @@
     RF.session.restore(active);
     await RF.shelf.syncCosmetics(true);
     RF.reminder.start();
+    if (root.readflowApp && root.readflowApp.setBackground) root.readflowApp.setBackground(S.state.settings.keepInBackground !== false);
     const idle = () => !UI.hasModal() && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));   // não redesenhar a quem está a escrever ou tem uma janela aberta
     RF.sync.setHooks({ change: () => { if ((route === 'profile' || route === 'friends') && idle()) render(); }, applied: () => { RF.i18n.setLang(S.state.settings.lang); app.applyTheme(); render(); } });
     await RF.app.awardXp(true);                     // dá, sem avisos, o XP dos livros que já estavam terminados
     await RF.app.trackBestStreak();
     RF.remote.setHooks({
       change: () => {
-        const base = route.startsWith('book:') ? 'library' : route.startsWith('friend') ? 'friends' : route;
+        const base = route.startsWith('book:') ? 'library' : route.startsWith('friend') ? 'friends' : route.startsWith('post:') ? 'notifications' : route;
         if (idle() && ['home', 'friends', 'recommended'].includes(base)) { render(); return true; }
         return false;
       },
-      notify: (kind, person) => UI.toastAchievements([{ type: 'info', name: t(kind === 'request' ? '{name} quer seguir-te' : kind === 'flow' ? '{name} deu um Flow à tua leitura' : kind === 'comment' ? '{name} deixou uma Crítica Elaboradíssima' : '{name} aceitou o teu pedido', { name: person.name || t('Alguém') }) }])
+      notify: (kind, person, n) => {
+        const name = person.name || t('Alguém');
+        const msg = kind === 'request' ? t('{name} quer seguir-te', { name }) : kind === 'flow' ? t('{name} deu um Flow à tua leitura', { name }) : kind === 'comment' ? t('{name} deixou uma Crítica Elaboradíssima', { name })
+          : kind === 'reply' ? t('{name} respondeu à tua Crítica Elaboradíssima', { name }) : kind === 'mention' ? t('{name} identificou-te numa Crítica Elaboradíssima', { name }) : kind === 'cflow' ? t('{name} deu um Flow à tua Crítica Elaboradíssima', { name }) : t('{name} aceitou o teu pedido', { name });
+        if (n && S.state.settings.activityNotifs === false) return;                                       // desligado nas opções (a aba «Notificações» mostra sempre tudo)
+        const focused = document.hasFocus && document.hasFocus();
+        if (n && !focused && root.readflowApp && root.readflowApp.notify) { Promise.resolve(root.readflowApp.notify({ title: 'ReadFlow', body: msg + (n.snippet ? ': “' + n.snippet.slice(0, 80) + '”' : '') })).catch(() => {}); return; }
+        UI.toastAchievements([{ type: 'info', name: msg, go: n ? 'post:' + n.owner + ':' + n.key + ':' + (n.comment || '') : undefined }]);
+      },
+      badge: () => { const el = document.getElementById('notif-badge'); if (!el) return; const c = RF.remote.unreadCount(); el.textContent = c > 99 ? '99+' : String(c); el.style.display = c ? '' : 'none'; }
     });
     await RF.remote.restore();
     render();

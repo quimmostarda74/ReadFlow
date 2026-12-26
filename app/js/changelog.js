@@ -4,6 +4,24 @@
   root.RF = root.RF || {};
   // k: new (novo) | imp (melhorado) | fix (corrigido). Cada item tem o texto nos 4 idiomas.
   const E = [
+    { v: '1.14.0', date: '2026-12', items: [
+      { k: 'new', pt: 'Nova aba «Notificações»: vês quem te deu um Flow, comentou, respondeu ou te identificou numa atividade tua (ou numa crítica tua) e, ao clicar, vais direto à atividade e à crítica. Há um contador no menu e um aviso do Windows.',
+        en: 'New «Notifications» tab: see who gave you a Flow, commented, replied or mentioned you on one of your activities (or critiques); click to jump straight to the activity and the critique. There is a counter in the menu and a Windows notification.',
+        ru: 'Новая вкладка «Уведомления»: видно, кто поставил тебе Flow, прокомментировал, ответил или отметил тебя в твоей активности (или рецензии); нажми, чтобы сразу перейти к активности и рецензии. В меню есть счётчик, а ещё уведомление Windows.',
+        de: 'Neuer Tab «Benachrichtigungen»: Du siehst, wer dir einen Flow gegeben, kommentiert, geantwortet oder dich in einer deiner Aktivitäten (oder Kritiken) erwähnt hat; ein Klick führt direkt zur Aktivität und zur Kritik. Im Menü gibt es einen Zähler und eine Windows-Benachrichtigung.' },
+      { k: 'new', pt: 'Podes responder às Críticas Elaboradíssimas (sem limite de palavras), identificar alguém com «@» (a lista das contas que segues vai aparecendo enquanto escreves) e dar Flow a comentários.',
+        en: 'You can reply to Super-Elaborate Critiques (with no word limit), mention someone with «@» (a list of the accounts you follow appears as you type) and give Flows to comments.',
+        ru: 'Можно отвечать на сверхподробные рецензии (без ограничения по длине), отмечать людей через «@» (пока печатаешь, появляется список аккаунтов, на которые ты подписан) и ставить Flow комментариям.',
+        de: 'Du kannst auf hochelaborierte Kritiken antworten (ohne Wortgrenze), mit «@» jemanden erwähnen (beim Tippen erscheint eine Liste der Konten, denen du folgst) und Kommentaren einen Flow geben.' },
+      { k: 'new', pt: 'Nova opção para o ReadFlow ficar (ou não) em segundo plano quando fechas a janela, junto das outras opções de notificações.',
+        en: 'New option to keep ReadFlow running in the background (or not) when you close the window, next to the other notification options.',
+        ru: 'Новая опция: оставлять ReadFlow в фоне при закрытии окна (или нет) — рядом с остальными настройками уведомлений.',
+        de: 'Neue Option, ob ReadFlow beim Schließen des Fensters im Hintergrund weiterläuft, neben den anderen Benachrichtigungsoptionen.' },
+      { k: 'fix', pt: 'O botão «GitHub ReadFlow» passou a preto.',
+        en: 'The «GitHub ReadFlow» button is now black.',
+        ru: 'Кнопка «GitHub ReadFlow» теперь чёрная.',
+        de: 'Die Schaltfläche «GitHub ReadFlow» ist jetzt schwarz.' }
+    ] },
     { v: '1.13.0', date: '2026-11', items: [
       { k: 'fix', pt: 'Rankings: a «Melhor sequência» conta o máximo de dias seguidos a que chegaste e já não volta a zero quando falhas um dia.',
         en: 'Rankings: «Best streak» counts the most consecutive days you ever reached and no longer resets to zero when you miss a day.',
@@ -205,6 +223,6 @@
         de: 'Profil aus Sicht eines Followers mit Statistiken und Aktivität; 5 Vorschaubilder mit «Mehr ansehen».' }
     ] }
   ];
-  root.RF.changelog = { current: '1.13.0', entries: E };
+  root.RF.changelog = { current: '1.14.0', entries: E };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.RF.changelog;
 })(typeof window !== 'undefined' ? window : globalThis);
