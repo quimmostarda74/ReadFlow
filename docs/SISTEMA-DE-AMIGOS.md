@@ -63,7 +63,7 @@ As atividades identificam-se pela hora de início da leitura, por isso as reaç�
 ## Atividade com capa, lembrete e «Como usar» (1.12)
 - Cada atividade de um amigo mostra a **capa do livro** (pequena, no canto superior direito), o **comentário** e a **fotografia** da leitura. A capa e a fotografia vão na tabela `covers` (chaves `c2-…` e `p-…`); o comentário e a fotografia dependem da opção «Notas e fotos das leituras na atividade» do dono.
 - O **lembrete de leitura** é local (não passa pelo servidor nem pela nuvem): de hora a hora, entre as 9h e as 21h, e só se houver um objetivo semanal por cumprir (Perfil > Metas). Liga/desliga em Amigos > Privacidade ou no Perfil.
-- **Como usar** é uma página no menu lateral com a explicação geral da app (8 secções, 4 idiomas); para utilizadores novos, o Início mostra uma dica que leva até lá.
+- **Como usar** é uma página no menu lateral com a explicação geral da app (8 secções, em português e inglês); para utilizadores novos, o Início mostra uma dica que leva até lá.
 
 ## Melhor sequência e ecrã estável (1.13)
 - O quadro «Melhor sequência» dos Rankings usa o **máximo de dias seguidos de sempre**, guardado nas definições (`bestStreak`) e juntado entre computadores pelo maior valor. Perder a sequência não o faz descer. Versões antigas dos amigos (que só enviam a sequência atual) contam pela atual até atualizarem.
@@ -77,3 +77,8 @@ As atividades identificam-se pela hora de início da leitura, por isso as reaç�
 - **«@»**: ao escrever `@` aparece a lista das contas que segues e de quem já escreveu na atividade; só é avisado quem consegue ver essa atividade.
 - **Segundo plano (só neste computador):** com a opção ligada, fechar a janela esconde o ReadFlow (ícone junto ao relógio; «Sair» no menu desse ícone) para continuarem os lembretes e as notificações. Desligada, fechar a janela fecha o programa de vez.
 - Sem o SQL 1.14, a app continua a funcionar como antes (Flows e críticas simples) e diz o que falta em «Testar o servidor».
+
+## Rankings, «Concluído» e idiomas (1.15)
+- **Rankings novos:** «Sequência atual» (volta a zero se falhares um dia) ao lado da «Melhor sequência» de sempre; «Sessão mais longa» (minutos numa só leitura) e «Mais páginas de uma só vez», estes dois também por semana e por mês. Quem ainda não atualizou a app não aparece nos dois quadros novos até atualizar (versões antigas contam a sequência atual na «Melhor sequência»).
+- **«Terminei o livro»:** ao marcar a caixa, a página final passa a ser a última do livro e as páginas que faltavam contam sozinhas (leitura ao vivo e registo manual). A leitura fica marcada como a **atividade final** do livro e aparece com um troféu dourado «Concluído» (também nos amigos). Livros já terminados antes desta versão mostram a marca na sua última leitura.
+- **Idiomas:** só Português e Inglês. Quem tinha russo ou alemão passa automaticamente a inglês. Não é preciso SQL nem alterar o Supabase.

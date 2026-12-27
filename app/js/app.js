@@ -18,6 +18,7 @@
     applyTheme() {
       const s = S.state.settings;
       document.documentElement.setAttribute('data-theme', s.appTheme || 'classic');
+      if (s.lang !== 'pt' && s.lang !== 'en') { s.lang = RF.i18n.normalize(s.lang || 'pt'); S.saveSettings(); }      // russo/alemão já não existem
       RF.i18n.setLang(s.lang || 'pt');
     },
     /** Dá XP pelos livros terminados que ainda não deram (1 XP por página). Devolve o resumo ou null. */

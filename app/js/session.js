@@ -172,6 +172,13 @@
         if (book.totalPages > 0 && endPage() >= book.totalPages) finishedChk.checked = true;
       };
       endInput.addEventListener('input', update);
+      // «Terminei o livro»: a página final passa a ser a última do livro (as páginas lidas incluem as que faltavam); ao desmarcar, volta ao que estava
+      let prevEnd = endInput.value;
+      finishedChk.addEventListener('change', () => {
+        if (finishedChk.checked && book.totalPages > 0) { prevEnd = endInput.value; endInput.value = String(book.totalPages); }
+        else if (!finishedChk.checked && (parseInt(endInput.value, 10) || 0) >= book.totalPages) endInput.value = String(Math.min(parseInt(prevEnd, 10) || session.startPage, Math.max(session.startPage, book.totalPages - 1)));
+        update();
+      });
       update();
 
       return h('div', { class: 'dialog wide' }, UI.modalHeader(t('Terminar sessão'), api),
@@ -189,15 +196,15 @@
             e.target.disabled = true;
             if (!session.active) { api.close(); return; }
             if (photoBlob) photoId = await S.addImage(photoBlob);
-            const end = endPage();
+            const end = endPage(), completed = finishedChk.checked || (book.totalPages > 0 && end >= book.totalPages);
             const s = { id: L.uid(), bookId: book.id, start: session.sessionStart || Date.now() - seconds * 1000, end: Date.now(),
               durationSeconds: seconds, startPage: session.startPage, endPage: end, notes: notes.value.trim(), photoId };
-            s.unlocked = [];
+            s.unlocked = []; if (completed) s.finishedBook = true;       // a atividade final deste livro (aparece com «Concluído»)
             await S.saveSession(s);
             book.currentPage = end;
             if (book.status === 'wantToRead') book.status = 'reading';
             if (!book.startedAt) book.startedAt = s.start;
-            if (finishedChk.checked || (book.totalPages > 0 && end >= book.totalPages)) {
+            if (completed) {
               book.status = 'finished'; book.finishedAt = Date.now();
               if (book.totalPages > 0) book.currentPage = book.totalPages;
             }
@@ -293,6 +300,14 @@
         if (v && b && b.totalPages > 0 && v.ep >= b.totalPages && !editing) finishedChk.checked = true;
         err.textContent = ''; zeroOk = false;
       }
+      // «Terminei o livro»: preenche a página final com a última do livro (e volta atrás se desmarcares)
+      let prevEndManual = null;
+      finishedChk.addEventListener('change', () => {
+        const b = book(); if (!b || !(b.totalPages > 0)) return;
+        if (finishedChk.checked) { prevEndManual = endPage.value; endPage.value = String(b.totalPages); endTouched = true; }
+        else if ((parseInt(endPage.value, 10) || 0) >= b.totalPages) { const sp = parseInt(startPage.value, 10) || 0; endPage.value = String(Math.min(parseInt(prevEndManual, 10) || sp, Math.max(sp, b.totalPages - 1))); }
+        update();
+      });
       if (!editing) autoPages(); else update();
 
       if (editing && editing.photoId && S.imgUrl(editing.photoId)) photoPrev.append(h('img', { src: S.imgUrl(editing.photoId) }));
@@ -322,6 +337,7 @@
         const photoId = photoBlob ? await S.addImage(photoBlob) : null;
         const sess = { id: L.uid(), bookId: b.id, start: v.start, end: v.end, durationSeconds: v.sec, startPage: v.sp, endPage: v.ep,
           notes: notes.value.trim(), photoId, unlocked: [], manual: true };
+        if (finishedChk.checked || (b.totalPages > 0 && v.ep >= b.totalPages)) sess.finishedBook = true;      // a atividade final deste livro
         await S.saveSession(sess);
         b.currentPage = Math.max(b.currentPage, v.ep);              // um registo antigo não faz o progresso recuar
         if (b.status === 'wantToRead') b.status = 'reading';

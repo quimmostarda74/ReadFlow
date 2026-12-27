@@ -21,21 +21,28 @@
   const item = (title, author, note, extra) => ({ id: title + '|' + author, title, author, note: note || '', color: hue(title), coverId: null, ...(extra || {}) });
 
   /** Totais para o perfil e rankings. Livros lidos sem sessões contam as páginas (o tempo não conta). */
+  /** A última leitura de cada livro (para saber qual é a «atividade final» de um livro terminado). */
+  const lastOfBooks = (st) => { const m = new Map(); for (const x of st.sessions) { const c = m.get(x.bookId); if (!c || x.start > c.start) m.set(x.bookId, x); } return m; };
+  /** É a leitura que concluiu o livro? (marcada ao terminar, ou a última de um livro já terminado) */
+  const isFinalSession = (st, s, last) => { if (s.finishedBook) return true; const b = st.books.find((x) => x.id === s.bookId); return !!(b && b.status === 'finished' && (last || lastOfBooks(st)).get(s.bookId) === s); };
   const statsOf = (st) => {
     const bonus = L.bonusPages(st.books, st.sessions), tot = L.totals(st.sessions), strk = L.computeStreaks(L.activeDays(st.sessions));
     const wk = L.startOfWeek(Date.now()), mo = L.startOfMonth(Date.now());
-    const per = (from) => ({ minutes: Math.round(L.totals(st.sessions.filter((s) => s.start >= from)).seconds / 60), pages: L.totals(st.sessions.filter((s) => s.start >= from)).pages + L.sumBonus(bonus, from),
+    const peak = (from) => { let longest = 0, maxPages = 0; for (const s of st.sessions) if (s.start >= from) { longest = Math.max(longest, Math.round(s.durationSeconds / 60)); maxPages = Math.max(maxPages, L.pagesRead(s)); } return { longest, maxPages }; };
+    const per = (from) => ({ ...peak(from), minutes: Math.round(L.totals(st.sessions.filter((s) => s.start >= from)).seconds / 60), pages: L.totals(st.sessions.filter((s) => s.start >= from)).pages + L.sumBonus(bonus, from),
       books: st.books.filter((b) => b.status === 'finished' && (b.finishedAt || 0) >= from).length });
-    return { hours: Math.round(tot.seconds / 3600), minutes: Math.round(tot.seconds / 60), pages: tot.pages + L.sumBonus(bonus), books: st.books.filter((b) => b.status === 'finished').length,
+    return { ...peak(0), hours: Math.round(tot.seconds / 3600), minutes: Math.round(tot.seconds / 60), pages: tot.pages + L.sumBonus(bonus), books: st.books.filter((b) => b.status === 'finished').length,
       sessions: tot.sessions, streak: strk.current, best: Math.max(Number(st.settings && st.settings.bestStreak) || 0, strk.best), pace: tot.seconds > 0 ? Math.round(tot.pages / (tot.seconds / 3600)) : 0, week: per(wk), month: per(mo) };
   };
   const NOTE_MAX = 1500, INTRO_INLINE = 500, INTRO_MAX = 20000;
   /** Atividade de leitura. `opts.details`: inclui o que a pessoa escreveu e a fotografia (se tiver miniatura em `opts.keys`). */
   const activityOf = (st, limit, opts) => {
     opts = opts || {};
+    const lastOf = lastOfBooks(st);
     return [...st.sessions].sort((a, b) => b.start - a.start).slice(0, limit || 1e9).map((s) => {
       const b = st.books.find((x) => x.id === s.bookId);
       const o = { book: b ? b.title : '', minutes: Math.round(s.durationSeconds / 60), pages: L.pagesRead(s), when: s.start, unlocked: s.unlocked || [], manual: !!s.manual };
+      if (isFinalSession(st, s, lastOf)) o.done = true;                  // atividade final do livro: «Concluído»
       const note = (s.notes || '').trim();
       if (opts.keys && b && b.coverId && opts.keys.has('c2-' + b.coverId)) o.bk = 'c2-' + b.coverId;      // capa do livro (para o cartão da atividade)
       if (opts.local && b && b.coverId) o.coverId = b.coverId;
@@ -117,13 +124,15 @@
       if (metric === 'time') return period === 'total' ? (s.minutes !== undefined ? s.minutes : (s.hours || 0) * 60) : (per ? per.minutes : null);
       if (metric === 'pages') return per ? per.pages : null;
       if (metric === 'books') return per ? per.books : null;
+      if (metric === 'longest') return per ? per.longest : null;           // a sessão mais longa (minutos), por período
+      if (metric === 'maxpages') return per ? per.maxPages : null;         // mais páginas de uma só vez, por período
       if (period !== 'total') return null;
-      return metric === 'pace' ? s.pace : metric === 'streak' ? (s.best !== undefined ? s.best : s.streak) : null;   // «streak» = a MELHOR sequência de sempre: perder a sequência não a faz voltar a zero
+      return metric === 'pace' ? s.pace : metric === 'streak' ? (s.best !== undefined ? s.best : s.streak) : metric === 'current' ? s.streak : null;   // «streak» = a MELHOR de sempre; «current» = a atual (volta a zero se falhares um dia)   // «streak» = a MELHOR sequência de sempre: perder a sequência não a faz voltar a zero
     };
     return people.map((p) => ({ p, v: pick(p.stats) })).filter((x) => x.v !== null && x.v !== undefined && !Number.isNaN(x.v))
       .sort((a, b) => b.v - a.v || String(a.p.name).localeCompare(String(b.p.name)));
   }
 
-  RF.social = { PRIVACY_KEYS, ALL_SECTIONS, item, clean, parseId, hue, myPublicProfile, publicSections, fromServer, statsOf, activityOf, ranking };
+  RF.social = { PRIVACY_KEYS, ALL_SECTIONS, item, clean, parseId, hue, myPublicProfile, publicSections, fromServer, statsOf, activityOf, ranking, isFinalSession };
   if (typeof module !== 'undefined' && module.exports) module.exports = RF.social;
 })(typeof window !== 'undefined' ? window : globalThis);

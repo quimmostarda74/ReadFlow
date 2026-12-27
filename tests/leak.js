@@ -23,7 +23,7 @@ const { createMock } = require('./mock-supabase');
     if (words.length) bad.push([lang, label, words.join(',')]);
   };
   const sweep = (routes) => {
-    for (const lang of ['en', 'ru', 'de']) {
+    for (const lang of ['en']) {
       S.state.settings.lang = lang; RF.app.applyTheme();
       for (const r of routes) { RF.app.go(r); scan(lang, r, text(roots[0])); }
       for (const open of [() => RF.shelf.openCustomize(), () => RF.sessionUI.openManual(b.id), () => RF.dialogs.openBookForm(b.id), () => RF.sessionUI.openStart(b.id)]) { open(); scan(lang, 'modal', text(roots[1])); roots[1].children = []; }

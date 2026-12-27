@@ -5,16 +5,14 @@
 
   const LANGS = [
     { id: 'pt', name: 'Português (Portugal)', locale: 'pt-PT' },
-    { id: 'en', name: 'English', locale: 'en-GB' },
-    { id: 'ru', name: 'Русский', locale: 'ru-RU' },
-    { id: 'de', name: 'Deutsch', locale: 'de-DE' }
+    { id: 'en', name: 'English', locale: 'en-GB' }
   ];
-  const dict = { en: {}, ru: {}, de: {} };
+  const dict = { en: {} };
   let lang = 'pt';
 
-  /** rows: [chave PT, EN, RU, DE] */
+  /** rows: [chave PT, EN] */
   function add(rows) {
-    for (const [k, en, ru, de] of rows) { dict.en[k] = en; dict.ru[k] = ru; dict.de[k] = de; }
+    for (const [k, en] of rows) dict.en[k] = en;
   }
   function fill(str, p) {
     return p ? str.replace(/\{(\w+)\}/g, (m, n) => (p[n] !== undefined ? p[n] : m)) : str;
@@ -23,17 +21,19 @@
     const d = dict[lang];
     return fill((d && d[key]) || key, params);
   }
-  /** Plural: forms = { pt:{one,other}, en:{...}, ru:{one,few,many,other}, de:{...} } */
+  /** Plural: forms = { pt:{one,other}, en:{one,other} } */
   function tn(forms, n, params) {
     const f = forms[lang] || forms.pt;
     const cat = new Intl.PluralRules(locale()).select(n);
     return fill(f[cat] || f.other, { n, ...(params || {}) });
   }
-  function setLang(id) { if (LANGS.some((l) => l.id === id)) lang = id; if (typeof document !== 'undefined') document.documentElement.lang = locale(); }
+  /** Só há português e inglês: qualquer outro idioma guardado (ex.: as versões antigas tinham russo e alemão) passa a inglês. */
+  const normalize = (id) => (LANGS.some((l) => l.id === id) ? id : 'en');
+  function setLang(id) { lang = normalize(id); if (typeof document !== 'undefined') document.documentElement.lang = locale(); }
   const getLang = () => lang;
   const locale = () => (LANGS.find((l) => l.id === lang) || LANGS[0]).locale;
   const missing = (id) => Object.keys(dict.en).length === 0 ? [] : [];
 
-  RF.i18n = { LANGS, add, t, tn, setLang, getLang, locale, dict, missing };
+  RF.i18n = { LANGS, add, t, tn, setLang, getLang, normalize, locale, dict, missing };
   if (typeof module !== 'undefined' && module.exports) module.exports = RF.i18n;
 })(typeof window !== 'undefined' ? window : globalThis);

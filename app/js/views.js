@@ -11,9 +11,9 @@
   let libQuery = '', statsRange = 'week', statsMetric = 'time', achFilter = 'all', recTab = 'foryou', recGenre = '', recLang = '', recMore = false, friendsTab = 'feed', homeFeed = 'all';
 
   const PL = {
-    streak: { pt: { one: '{n} dia seguido', other: '{n} dias seguidos' }, en: { one: '{n} day in a row', other: '{n} days in a row' }, de: { one: '{n} Tag in Folge', other: '{n} Tage in Folge' }, ru: { one: '{n} день подряд', few: '{n} дня подряд', many: '{n} дней подряд', other: '{n} дня подряд' } },
-    days: { pt: { one: '{n} dia', other: '{n} dias' }, en: { one: '{n} day', other: '{n} days' }, de: { one: '{n} Tag', other: '{n} Tage' }, ru: { one: '{n} день', few: '{n} дня', many: '{n} дней', other: '{n} дня' } },
-    books: { pt: { one: '{n} livro', other: '{n} livros' }, en: { one: '{n} book', other: '{n} books' }, de: { one: '{n} Buch', other: '{n} Bücher' }, ru: { one: '{n} книга', few: '{n} книги', many: '{n} книг', other: '{n} книги' } }
+    streak: { pt: { one: '{n} dia seguido', other: '{n} dias seguidos' }, en: { one: '{n} day in a row', other: '{n} days in a row' } },
+    days: { pt: { one: '{n} dia', other: '{n} dias' }, en: { one: '{n} day', other: '{n} days' } },
+    books: { pt: { one: '{n} livro', other: '{n} livros' }, en: { one: '{n} book', other: '{n} books' } }
   };
   const tn = (k, n) => RF.i18n.tn(PL[k], n);
 
@@ -34,6 +34,8 @@
     UI.toastAchievements([{ type: 'info', name: ok ? t('Copiado!') : t('Não foi possível copiar.') }]);
   }
 
+  /** Marca dourada na atividade que concluiu um livro. */
+  const doneBadge = (on) => (on ? h('div', { class: 'done-badge' }, icon('trophy', 14), t('Concluído')) : null);
   function unlockChips(ids) {
     const items = (ids || []).map((id) => L.achById[id]).filter(Boolean);
     if (!items.length) return null;
@@ -57,7 +59,7 @@
             await S.deleteSession(s.id); await RF.sessionUI.recalcProgress(book); RF.app.refresh();
           }
         } }, icon('trash', 16))),
-      unlockChips(s.unlocked),
+      doneBadge(SOC.isFinalSession(S.state, s)), unlockChips(s.unlocked),
       h('div', { class: 'metrics' }, metric(t('Tempo'), L.duration(s.durationSeconds)), metric(t('Páginas'), String(L.pagesRead(s))), metric(t('Ritmo'), L.pace(L.pagesPerHour(s)))),
       photo ? h('img', { class: 'session-photo', src: photo, alt: '' }) : null,
       s.notes ? h('p', { class: 'muted' }, s.notes) : null,
@@ -220,7 +222,7 @@
     return h('div', { class: 'card session-card has-cover' }, actCover(p, { handle: u.id }),
       h('div', { class: 'row gap center act-head' }, h('div', { class: 'row gap center grow link', onClick: () => RF.app.go('friend:' + u.id) }, UI.avatar(40, { name: u.name, color: u.color, photo: u.avatar }),
         h('div', null, h('div', { class: 'strong' }, t('{name} leu «{book}»', { name: u.name, book: p.book })), h('div', { class: 'muted small' }, agoFromMs(p.when))))),
-      unlockChips(p.unlocked),
+      doneBadge(p.done), unlockChips(p.unlocked),
       h('div', { class: 'metrics' }, metric(t('Tempo'), L.duration(p.minutes * 60)), metric(t('Páginas'), String(p.pages)), metric(t('Ritmo'), L.pace(p.minutes > 0 ? p.pages / (p.minutes / 60) : 0))),
       ...actExtras(p),
       activityActions(u.uid, p.when, { handle: u.id, book: p.book }));
@@ -638,7 +640,7 @@
     it.rating > 0 ? UI.starsStatic(it.rating, 12) : null,
     (withNote && it.note) ? h('span', { class: 'muted tiny clip2' }, '“' + it.note + '”') : (it.review ? h('span', { class: 'muted tiny clip2' }, it.review) : null));
   const activityLine = (a, owner) => h('div', { class: 'card flat stack tight session-card has-cover' }, actCover(a, owner ? { handle: owner.handle } : null), h('div', { class: 'row between center act-head' }, h('span', { class: 'strong serif clip' }, a.book || t('Livro removido')), h('span', { class: 'muted small' }, agoFromMs(a.when))),
-    unlockChips(a.unlocked), h('div', { class: 'metrics' }, metric(t('Tempo'), L.duration(a.minutes * 60)), metric(t('Páginas'), String(a.pages)), metric(t('Ritmo'), L.pace(a.minutes > 0 ? a.pages / (a.minutes / 60) : 0))), ...actExtras(a),
+    doneBadge(a.done), unlockChips(a.unlocked), h('div', { class: 'metrics' }, metric(t('Tempo'), L.duration(a.minutes * 60)), metric(t('Páginas'), String(a.pages)), metric(t('Ritmo'), L.pace(a.minutes > 0 ? a.pages / (a.minutes / 60) : 0))), ...actExtras(a),
     owner ? activityActions(owner.uid, a.when, { handle: owner.handle, book: a.book }) : null);
 
   function publicView(p, ctx) {
@@ -722,9 +724,9 @@
       emptyCard('crown', t('Entra na tua conta para ver os rankings'), t('Os rankings usam as estatísticas de quem segues e partilha.'), h('button', { class: 'btn primary', onClick: () => RF.app.go('friends') }, icon('users', 16), t('Ir para Amigos'))));
     const me = { id: R.state.user.handle, name: st.settings.name || R.state.user.name, color: SOC.hue(R.state.user.handle), avatar: S.imgUrl(st.settings.photoId), me: true, xp: L.ledgerTotal(st.settings.xpLedger), stats: SOC.statsOf(S.state) };
     const people = [me, ...R.rankingPeople()];
-    const boards = [['time', 'clock', 'Tempo de leitura'], ['pages', 'file', 'Páginas lidas'], ['books', 'check', 'Livros lidos']];
-    if (rankPeriod === 'total') boards.push(['xp', 'star', 'Nível e experiência'], ['pace', 'activity', 'Ritmo (páginas por hora)'], ['streak', 'flame', 'Melhor sequência']);
-    const fmt = { time: (v) => L.duration(v * 60), pages: (v) => String(v), books: (v) => String(v), pace: (v) => L.pace(v), streak: (v) => tn('days', v), xp: (v) => t('Nível {n}', { n: L.levelFromXp(v) }) + ' · ' + t('{xp} XP', { xp: v.toLocaleString(RF.i18n.locale()) }) };
+    const boards = [['time', 'clock', 'Tempo de leitura'], ['pages', 'file', 'Páginas lidas'], ['books', 'check', 'Livros lidos'], ['longest', 'clock', 'Sessão mais longa'], ['maxpages', 'book', 'Mais páginas de uma só vez']];
+    if (rankPeriod === 'total') boards.push(['xp', 'star', 'Nível e experiência'], ['pace', 'activity', 'Ritmo (páginas por hora)'], ['streak', 'flame', 'Melhor sequência'], ['current', 'flame', 'Sequência atual']);
+    const fmt = { time: (v) => L.duration(v * 60), pages: (v) => String(v), books: (v) => String(v), pace: (v) => L.pace(v), streak: (v) => tn('days', v), current: (v) => tn('days', v), longest: (v) => L.duration(v * 60), maxpages: (v) => String(v), xp: (v) => t('Nível {n}', { n: L.levelFromXp(v) }) + ' · ' + t('{xp} XP', { xp: v.toLocaleString(RF.i18n.locale()) }) };
     const who = (p, size) => { const a = UI.avatar(size, { name: p.name, color: p.color, photo: p.avatar }); if (!p.me) { a.classList.add('link'); a.addEventListener('click', () => RF.app.go('friend:' + p.id)); } return a; };
     const board = ([metric, ic, title]) => {
       const rows = SOC.ranking(people, metric, rankPeriod), top = rows.slice(0, 3);

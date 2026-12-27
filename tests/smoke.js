@@ -23,7 +23,7 @@ const walk = (n, out = []) => { if (n && n.nodeType === 1) { out.push(n); n.chil
   ok(`dados de exemplo: ${S.state.books.length} livros, ${S.state.sessions.length} sessões, ${S.state.unlocked.size} conquistas`);
 
   const routes = ['home', 'library', 'stats', 'achievements', 'rankings', 'updates', 'recommended', 'friends', 'profile'];
-  for (const lang of ['pt', 'en', 'ru', 'de']) {
+  for (const lang of ['pt', 'en']) {
     S.state.settings.lang = lang; RF.app.applyTheme();
     for (const theme of ['classic', 'light', 'dark', 'cream']) {
       S.state.settings.appTheme = theme; RF.app.applyTheme();
@@ -190,7 +190,7 @@ const walk = (n, out = []) => { if (n && n.nodeType === 1) { out.push(n); n.chil
   f.save.listeners.click[0]({ target: f.save }); await sleep(120);
   if (mb.status !== 'finished' || mb.currentPage !== 200 || !mb.finishedAt) throw new Error('livro não terminado: ' + mb.status);
   ok('registo manual que chega ao fim marca o livro como lido');
-  for (const lang of ['en', 'ru', 'de']) { S.state.settings.lang = lang; RF.app.applyTheme(); RF.sessionUI.openManual(mb.id); RF.app.go('home'); }
+  for (const lang of ['en']) { S.state.settings.lang = lang; RF.app.applyTheme(); RF.sessionUI.openManual(mb.id); RF.app.go('home'); }
   S.state.settings.lang = 'pt'; RF.app.applyTheme();
   function L2() { return RF.logic; }
 
@@ -239,7 +239,7 @@ const walk = (n, out = []) => { if (n && n.nodeType === 1) { out.push(n); n.chil
   const pedroId = M.seed({ name: 'pedro', number: 771203, display: 'Pedro', sections: { bio: { text: 'Hi' } } });
   M.follow(pedroId, meId, 'pending');                    // o Pedro pede para me seguir
   await R.pull(true);
-  for (const lang of ['pt', 'en', 'ru', 'de']) { S.state.settings.lang = lang; RF.app.applyTheme(); for (const r of ['home', 'friends', 'rankings', 'recommended', 'friend:maria#204819', 'friendlist:maria#204819:finished']) { RF.app.go(r); const tx = text(roots[0]); if (tx.includes('Ocorreu um erro')) throw new Error('erro no ecrã ' + r + ' ' + lang + ': ' + tx.slice(-160)); } }
+  for (const lang of ['pt', 'en']) { S.state.settings.lang = lang; RF.app.applyTheme(); for (const r of ['home', 'friends', 'rankings', 'recommended', 'friend:maria#204819', 'friendlist:maria#204819:finished']) { RF.app.go(r); const tx = text(roots[0]); if (tx.includes('Ocorreu um erro')) throw new Error('erro no ecrã ' + r + ' ' + lang + ': ' + tx.slice(-160)); } }
   S.state.settings.lang = 'pt'; RF.app.applyTheme();
   ok('ecrãs de amigos nos 4 idiomas, com sessão iniciada');
 
@@ -347,8 +347,8 @@ const walk = (n, out = []) => { if (n && n.nodeType === 1) { out.push(n); n.chil
   RF.app.go('rankings'); const rt = text(roots[0]);
   if (!/Rankings/.test(rt) || !/Luis/.test(rt) || !/Sem estatísticas partilhadas: Quiet/.test(rt)) throw new Error('ecrã Rankings: ' + rt.slice(0, 500));
   const pods1 = (r) => walk(r).filter((n) => n.className.split(' ').includes('p1') && n.className.split(' ').includes('pod')).length;
-  if (pods1(roots[0]) !== 6) throw new Error('total devia ter 6 rankings, tem ' + pods1(roots[0]));
-  clickBtn(roots[0], 'Semana'); if (pods1(roots[0]) !== 3) throw new Error('semana devia ter 3 rankings'); clickBtn(roots[0], 'Total');
+  if (pods1(roots[0]) !== 9) throw new Error('total devia ter 9 rankings, tem ' + pods1(roots[0]));
+  clickBtn(roots[0], 'Semana'); if (pods1(roots[0]) !== 5) throw new Error('semana devia ter 5 rankings'); clickBtn(roots[0], 'Total');
   ok('rankings: Tempo, Páginas, Livros (+ Ritmo e Sequência no total), top 3 em cada, por semana/mês/total');
 
   // (7) copiar o ID e dicas das medalhas
@@ -396,7 +396,7 @@ const walk = (n, out = []) => { if (n && n.nodeType === 1) { out.push(n); n.chil
   RF.app.go('updates'); const ut = text(roots[0]);
   if (!ut.includes(RF.changelog.current) || !/Níveis de perfil/.test(ut) || !/Versão atual/.test(ut)) throw new Error('separador Atualizações: ' + ut.slice(0, 300));
   RF.app.go('home'); if (walk(roots[0]).some((n) => n.className.split(' ').includes('nav-dot'))) throw new Error('o ponto devia desaparecer depois de abrir');
-  for (const [lg, word] of [['en', 'Profile levels'], ['ru', 'Уровни профиля'], ['de', 'Profilstufen']]) { S.state.settings.lang = lg; RF.app.applyTheme(); RF.app.go('updates'); if (!text(roots[0]).includes(word)) throw new Error('novidades em ' + lg); }
+  for (const [lg, word] of [['en', 'Profile levels']]) { S.state.settings.lang = lg; RF.app.applyTheme(); RF.app.go('updates'); if (!text(roots[0]).includes(word)) throw new Error('novidades em ' + lg); }
   S.state.settings.lang = 'pt'; RF.app.applyTheme();
   ok('«Atualizações»: histórico de versões nos 4 idiomas e ponto de novidade no menu');
 
@@ -724,7 +724,7 @@ const walk = (n, out = []) => { if (n && n.nodeType === 1) { out.push(n); n.chil
   RF.app.go('howto'); const htxt = text(roots[0]);
   for (const sec of RF.howto.sections) if (!htxt.includes(sec.title.pt)) throw new Error('secção em falta no Como usar: ' + sec.title.pt);
   must12(walk(roots[0]).some((n) => n.tagName === 'BUTTON' && /Como usar/.test(text(n)) && cls1(n, 'nav-btn') || /Como usar/.test(text(n)) && cls1(n, 'active')), 'o menu lateral tem «Como usar»');
-  for (const [lg, word] of [['en', 'First steps'], ['ru', 'Первые шаги'], ['de', 'Erste Schritte']]) { S.state.settings.lang = lg; RF.app.applyTheme(); RF.app.go('howto'); must12(text(roots[0]).includes(word), 'Como usar em ' + lg); }
+  for (const [lg, word] of [['en', 'First steps']]) { S.state.settings.lang = lg; RF.app.applyTheme(); RF.app.go('howto'); must12(text(roots[0]).includes(word), 'Como usar em ' + lg); }
   S.state.settings.lang = 'pt'; RF.app.applyTheme(); RF.app.go('howto');
   clickBtn(roots[0], 'Novo livro'); must12(walk(roots[1]).some((n) => n.tagName === 'INPUT' && n.attrs.placeholder === 'Título'), 'botão «Novo livro»'); roots[1].children = [];
   clickBtn(roots[0], 'Começar a ler'); must12(walk(roots[1]).some((n) => cls1(n, 'pick-list')), 'botão «Começar a ler»'); roots[1].children = [];
@@ -747,7 +747,7 @@ const walk = (n, out = []) => { if (n && n.nodeType === 1) { out.push(n); n.chil
   must13(SOCm.ranking(crowd13, 'streak', 'total').map((x) => x.p.name).join() === 'C,A,B', 'ranking pela melhor sequência (versões antigas, sem «best», contam a atual)');
   const mg = RF.sync.mergeDocs({ books: [], sessions: [], shelves: [], unlocked: [], settings: { updatedAt: 5, bestStreak: 3 }, tombstones: {} }, { books: [], sessions: [], shelves: [], unlocked: [], settings: { updatedAt: 9, bestStreak: 9 }, tombstones: {} });
   must13(mg.settings.bestStreak === 9 && RF.sync.mergeDocs({ books: [], sessions: [], shelves: [], unlocked: [], settings: { updatedAt: 99, bestStreak: 12 }, tombstones: {} }, { books: [], sessions: [], shelves: [], unlocked: [], settings: { updatedAt: 9, bestStreak: 9 }, tombstones: {} }).settings.bestStreak === 12, 'a melhor sequência nunca desce entre computadores');
-  RF.app.go('rankings'); must13(/Melhor sequência/.test(text(roots[0])) && !/Sequência atual/.test(text(roots[0])), 'o quadro chama-se «Melhor sequência»');
+  RF.app.go('rankings'); must13(/Melhor sequência/.test(text(roots[0])) && /Sequência atual/.test(text(roots[0])), 'os rankings têm «Melhor sequência» e «Sequência atual»');
   ok('ranking de sequência: conta a melhor de sempre (guardada), não volta a zero ao perder a sequência, vale entre computadores e versões antigas contam a atual');
   // (2) o ecrã mantém a posição quando se redesenha
   RF.app.go('library'); mainEl().scrollTop = 420; RF.app.refresh(); must13(mainEl().scrollTop === 420, 'redesenhar o mesmo ecrã mantém a posição');
@@ -864,6 +864,72 @@ const walk = (n, out = []) => { if (n && n.nodeType === 1) { out.push(n); n.chil
   must14(/\.gh-link \{[^}]*background: #111[^}]*color: #fff/.test(cssSrc), 'botão do GitHub a preto');
   delete globalThis.readflowApp;
   ok('sem o SQL 1.14 a app avisa e continua; opções (notificações de atividade, segundo plano só neste computador); botão do GitHub preto; programa principal');
+
+
+  // ===== Versão 1.15 =====
+  RF.ui.closeAll(); roots[1].children = []; doc.activeElement = null; S.state.settings.lang = 'pt'; RF.app.applyTheme();
+  const must15 = (c, m) => { if (!c) throw new Error(m); };
+  const findIn = (n, pred) => { if (!n || n.nodeType !== 1) return null; if (pred(n)) return n; for (const c of n.children) { const r = findIn(c, pred); if (r) return r; } return null; };
+  const tick15 = (chk, on) => { chk.checked = on; (chk.listeners.change || []).forEach((f) => f({ target: chk })); };
+  // (1) «Terminei o livro» preenche sozinho a página final e as páginas que faltavam
+  const bk15 = S.newBook({ title: 'Livro 15', author: 'Z', totalPages: 200, status: 'reading', genre: 'fiction' }); bk15.currentPage = 50; await S.saveBook(bk15);
+  await RF.session.begin(bk15.id, 50); await sleep(10); await RF.session.pause(); RF.session.accumulated = 1800;
+  RF.sessionUI.openFinish(bk15);
+  let chk15 = findIn(roots[1], (n) => n.tagName === 'INPUT' && n.attrs.type === 'checkbox'), end15 = findIn(roots[1], (n) => n.tagName === 'INPUT' && n.attrs.type === 'number');
+  must15(chk15 && end15 && String(end15.value) === '50', 'a página final começa onde estavas: ' + (end15 && end15.value));
+  tick15(chk15, true); must15(String(end15.value) === '200' && walk(roots[1]).some((n) => String(n.textContent) === '150' || text(n).trim() === '150'), 'ao marcar «Terminei o livro», a página final passa a 200 e as páginas lidas a 150: ' + end15.value);
+  tick15(chk15, false); must15(String(end15.value) === '50', 'ao desmarcar volta ao que estava: ' + end15.value);
+  tick15(chk15, true);
+  const saveB15 = findIn(roots[1], (n) => n.tagName === 'BUTTON' && text(n).trim() === 'Guardar sessão'); saveB15.listeners.click[0]({ target: saveB15 }); await sleep(150);
+  const s15 = S.state.sessions.find((x) => x.bookId === bk15.id);
+  must15(s15 && s15.startPage === 50 && s15.endPage === 200 && Lz.pagesRead(s15) === 150 && s15.finishedBook === true, 'a sessão guarda as 150 páginas e fica marcada como final: ' + JSON.stringify(s15 && [s15.startPage, s15.endPage, s15.finishedBook]));
+  must15(S.getBook(bk15.id).status === 'finished' && S.getBook(bk15.id).currentPage === 200, 'livro dado como terminado'); roots[1].children = []; RF.ui.closeAll();
+  const bk15b = S.newBook({ title: 'Livro 15 manual', author: 'Z', totalPages: 150, status: 'reading', genre: 'fiction' }); await S.saveBook(bk15b);
+  RF.sessionUI.openManual(bk15b.id); await sleep(20);
+  const nums15 = walk(roots[1]).filter((n) => n.tagName === 'INPUT' && n.attrs.type === 'number'), man15 = walk(roots[1]).find((n) => n.tagName === 'INPUT' && n.attrs.type === 'checkbox');
+  must15(nums15.length >= 4 && man15, 'registo manual tem páginas e «Terminei o livro»'); const endMan = nums15[3];
+  tick15(man15, true); must15(String(endMan.value) === '150', 'registo manual: página final passa a 150: ' + endMan.value);
+  tick15(man15, false); must15(String(endMan.value) !== '150', 'registo manual: ao desmarcar deixa de ser a última página'); tick15(man15, true);
+  const regB = findIn(roots[1], (n) => n.tagName === 'BUTTON' && /Registar/.test(text(n)) && cls1(n, 'primary')); regB.listeners.click[0]({ target: regB }); await sleep(150);
+  const sm15 = S.state.sessions.find((x) => x.bookId === bk15b.id); must15(sm15 && sm15.endPage === 150 && sm15.finishedBook === true && S.getBook(bk15b.id).status === 'finished', 'registo manual dá o livro como terminado e marca a sessão final'); roots[1].children = []; RF.ui.closeAll();
+  ok('«Terminei o livro»: a página final passa sozinha a ser a última do livro (páginas lidas incluem as que faltavam), volta atrás se desmarcares, e a sessão fica marcada como final (leitura ao vivo e registo manual)');
+  // (2) atividade final com marca dourada «Concluído»
+  const bk15c = S.newBook({ title: 'Outro 15', author: 'Z', totalPages: 80, status: 'finished', genre: 'fiction' }); await S.saveBook(bk15c);
+  const mk15 = (bookId, minsAgo) => ({ id: Lz.uid(), bookId, start: Date.now() - minsAgo * 60000, end: Date.now() - minsAgo * 60000 + 600000, durationSeconds: 600, startPage: 0, endPage: 10, notes: '', photoId: null, unlocked: [], manual: true });
+  const old15 = mk15(bk15c.id, 500), last15 = mk15(bk15c.id, 300); await S.saveSession(old15); await S.saveSession(last15);
+  const act15 = SOCm.activityOf(S.state, 50), byWhen15 = (x) => act15.find((a) => a.when === x.start && a.book === S.getBook(x.bookId).title);
+  must15(byWhen15(s15) && byWhen15(s15).done === true && byWhen15(sm15) && byWhen15(sm15).done === true, 'as sessões finais vão marcadas «done» na atividade partilhada');;
+  must15(byWhen15(last15).done === true && !byWhen15(old15).done, 'num livro já terminado (sem marca), só a última leitura conta como final');
+  RF.app.go('home'); await sleep(30);
+  const badges15 = walk(roots[0]).filter((n) => cls1(n, 'done-badge')); must15(badges15.length >= 3 && badges15.every((b) => /Concluído/.test(text(b))), 'marca «Concluído» nas minhas leituras finais: ' + badges15.length);
+  M.db.shared.set(`${mariaId}|activity`, { user_id: mariaId, section: 'activity', payload: [{ book: 'Livro Final da Maria', minutes: 20, pages: 30, when: Date.now() - 4000, unlocked: [], done: true }, { book: 'Livro Normal da Maria', minutes: 10, pages: 8, when: Date.now() - 9000, unlocked: [] }] });
+  await R.pull(true); await sleep(60); RF.app.go('home'); await sleep(30);
+  const mc15 = walk(roots[0]).filter((n) => cls1(n, 'session-card') && /Maria/.test(text(n)));
+  must15(mc15.find((n) => /Livro Final da Maria/.test(text(n))) && walk(mc15.find((n) => /Livro Final da Maria/.test(text(n)))).some((n) => cls1(n, 'done-badge')) && !walk(mc15.find((n) => /Livro Normal da Maria/.test(text(n)))).some((n) => cls1(n, 'done-badge')), 'a atividade final de um amigo mostra «Concluído» e as outras não');
+  RF.app.go('friend:maria#204819'); await sleep(40); must15(walk(roots[0]).some((n) => cls1(n, 'done-badge')), 'também na atividade do perfil do amigo');
+  ok('atividade final de um livro com marca dourada «Concluído» (troféu), nas minhas leituras e nas dos amigos');
+  // (3) rankings: melhor sequência + sequência atual, sessão mais longa e mais páginas de uma vez
+  const stX = SOCm.statsOf({ books: [], sessions: [{ ...mk15('x', 3000), durationSeconds: 7200, startPage: 0, endPage: 90 }, { ...mk15('x', 10), durationSeconds: 600, endPage: 12 }], settings: {} });
+  must15(stX.longest === 120 && stX.maxPages === 90 && stX.week.longest === 0 + stX.week.longest && stX.month.maxPages >= 0, 'estatísticas com sessão mais longa (120 min) e mais páginas de uma vez (90)');
+  const wkOnly = SOCm.statsOf({ books: [], sessions: [{ ...mk15('x', 60 * 24 * 40), durationSeconds: 9000, endPage: 70 }, { ...mk15('x', 5), durationSeconds: 1200, endPage: 20 }], settings: {} });
+  must15(wkOnly.longest === 150 && wkOnly.maxPages === 70 && wkOnly.week.longest === 20 && wkOnly.week.maxPages === 20 && wkOnly.month.longest === 20, 'por período: a semana e o mês só contam as leituras desse período');
+  const crowd15 = [{ id: 'a', name: 'A', stats: { streak: 1, best: 15, longest: 120, maxPages: 80, week: { longest: 30, maxPages: 10 } } }, { id: 'b', name: 'B', stats: { streak: 10, best: 12, longest: 90, maxPages: 150, week: { longest: 60, maxPages: 5 } } }, { id: 'c', name: 'C', stats: { streak: 20 } }];
+  const ord15 = (m, p) => SOCm.ranking(crowd15, m, p).map((x) => x.p.name).join();
+  must15(ord15('current', 'total') === 'C,B,A' && ord15('streak', 'total') === 'C,A,B', 'sequência atual (20, 10, 1) e melhor sequência (versões antigas contam a atual) são quadros diferentes');
+  must15(ord15('longest', 'total') === 'A,B' && ord15('maxpages', 'total') === 'B,A' && ord15('longest', 'week') === 'B,A' && ord15('maxpages', 'week') === 'A,B', 'sessão mais longa e mais páginas de uma vez, no total e por semana (quem ainda não envia estes dados fica de fora)');
+  RF.app.go('rankings'); await sleep(30); const rk15 = text(roots[0]);
+  for (const w of ['Melhor sequência', 'Sequência atual', 'Sessão mais longa', 'Mais páginas de uma só vez']) must15(rk15.includes(w), 'quadro nos rankings: ' + w);
+  clickBtn(roots[0], 'Semana'); must15(/Sessão mais longa/.test(text(roots[0])) && !/Sequência atual/.test(text(roots[0])), 'na semana há sessão mais longa mas não as sequências'); clickBtn(roots[0], 'Total');
+  ok('rankings: «Sequência atual» e «Melhor sequência», «Sessão mais longa» e «Mais páginas de uma só vez» (total, semana e mês)');
+  // (4) só português e inglês
+  must15(RF.i18n.LANGS.map((l) => l.id).join() === 'pt,en' && Object.keys(RF.i18n.dict).join() === 'en', 'só dois idiomas no motor');
+  S.state.settings.lang = 'ru'; RF.app.applyTheme(); must15(S.state.settings.lang === 'en' && RF.i18n.getLang() === 'en', 'quem tinha russo ou alemão passa a inglês');
+  S.state.settings.lang = 'de'; RF.app.applyTheme(); must15(RF.i18n.getLang() === 'en', 'idem alemão'); S.state.settings.lang = 'pt'; RF.app.applyTheme();
+  RF.app.go('profile'); const seg15 = walk(roots[0]).find((n) => cls1(n, 'lang-seg')); must15(seg15 && seg15.children.length === 2 && /Português/.test(text(seg15)) && /English/.test(text(seg15)), 'o seletor de idioma só tem Português e English');
+  const ch15 = RF.changelog.entries.flatMap((e) => e.items), hw15 = RF.howto.sections.flatMap((s) => s.items);
+  must15(RF.changelog.current === '1.15.0' && RF.changelog.entries[0].v === '1.15.0' && ch15.every((i) => !('ru' in i) && !('de' in i)) && hw15.every((i) => !('ru' in i) && !('de' in i)), 'registo de versões e «Como usar» só em pt/en');
+  must15(!require('fs').readFileSync(require('path').join(__dirname, '..', 'app', 'js', 'i18n-data.js'), 'utf8').includes('Русск'), 'o dicionário já não tem russo');
+  ok('só Português e Inglês: seletor com 2 idiomas, dicionário sem russo/alemão, e quem tinha russo/alemão passa a inglês');
 
   // Perfil visto por um seguidor: 5 miniaturas + "Ver mais", estatísticas e atividade
   for (let i = 0; i < 8; i++) await S.saveBook(S.newBook({ title: 'Fav ' + i, author: 'A', status: 'finished', favorite: true, totalPages: 100 }));
