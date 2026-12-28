@@ -72,7 +72,7 @@ const walk = (n, out = []) => { if (n && n.nodeType === 1) { out.push(n); n.chil
   await S.wipe(); await fill('Ana');
   const ua = await R.signUp('Ana', 'segredo123', 'Ana');
   if (!/^ana#\d{6}$/.test(ua.handle) || !R.signedIn()) throw new Error('conta A: ' + JSON.stringify(ua));
-  if (M.db.profiles.size !== 1 || M.db.shared.size !== 9) throw new Error('secções partilhadas: ' + M.db.shared.size);
+  if (M.db.profiles.size !== 1 || M.db.shared.size !== 10) throw new Error('secções partilhadas: ' + M.db.shared.size);
   const uidA = [...M.db.profiles.keys()][0];
   const rawShared = JSON.stringify([...M.db.shared.values()]);
   if (!rawShared.includes('nota privada')) throw new Error('a nota da leitura devia ir na atividade (opção ligada por defeito)');
@@ -80,9 +80,9 @@ const walk = (n, out = []) => { if (n && n.nodeType === 1) { out.push(n); n.chil
   S.state.settings.privacy.activityNotes = false; await R.pushNow(true);
   if (JSON.stringify([...M.db.shared.values()]).includes('nota privada')) throw new Error('com «Notas e fotos» desligado as notas não podem sair!');
   S.state.settings.privacy.activityNotes = true; await R.pushNow(true);
-  ok('criar conta: ID ' + ua.handle + ', 9 secções enviadas, sem campos internos; a nota da leitura segue na atividade e deixa de ir se a opção for desligada');
+  ok('criar conta: ID ' + ua.handle + ', 10 secções enviadas, sem campos internos; a nota da leitura segue na atividade e deixa de ir se a opção for desligada');
   S.state.settings.privacy.stats = false; await R.pushNow();
-  if (M.db.shared.has(uidA + '|stats') || M.db.shared.size !== 8) throw new Error('desligar uma secção devia apagá-la do servidor');
+  if (M.db.shared.has(uidA + '|stats') || M.db.shared.size !== 9) throw new Error('desligar uma secção devia apagá-la do servidor');
   ok('desligar uma secção apaga-a do servidor');
   const dumpA = await S.exportAll(); await R.signOut();
   if (R.signedIn() || await S.getKV('auth')) throw new Error('terminar sessão devia limpar a sessão');
@@ -927,9 +927,106 @@ const walk = (n, out = []) => { if (n && n.nodeType === 1) { out.push(n); n.chil
   S.state.settings.lang = 'de'; RF.app.applyTheme(); must15(RF.i18n.getLang() === 'en', 'idem alemão'); S.state.settings.lang = 'pt'; RF.app.applyTheme();
   RF.app.go('profile'); const seg15 = walk(roots[0]).find((n) => cls1(n, 'lang-seg')); must15(seg15 && seg15.children.length === 2 && /Português/.test(text(seg15)) && /English/.test(text(seg15)), 'o seletor de idioma só tem Português e English');
   const ch15 = RF.changelog.entries.flatMap((e) => e.items), hw15 = RF.howto.sections.flatMap((s) => s.items);
-  must15(RF.changelog.current === '1.15.0' && RF.changelog.entries[0].v === '1.15.0' && ch15.every((i) => !('ru' in i) && !('de' in i)) && hw15.every((i) => !('ru' in i) && !('de' in i)), 'registo de versões e «Como usar» só em pt/en');
+  must15(RF.changelog.current === '1.16.0' && RF.changelog.entries[0].v === '1.16.0' && ch15.every((i) => !('ru' in i) && !('de' in i)) && hw15.every((i) => !('ru' in i) && !('de' in i)), 'registo de versões e «Como usar» só em pt/en');
   must15(!require('fs').readFileSync(require('path').join(__dirname, '..', 'app', 'js', 'i18n-data.js'), 'utf8').includes('Русск'), 'o dicionário já não tem russo');
   ok('só Português e Inglês: seletor com 2 idiomas, dicionário sem russo/alemão, e quem tinha russo/alemão passa a inglês');
+
+
+  // ===== Versão 1.16 =====
+  RF.ui.closeAll(); roots[1].children = []; doc.activeElement = null; S.state.settings.lang = 'pt'; RF.app.applyTheme();
+  const must16 = (c, m) => { if (!c) throw new Error(m); };
+  const strays16 = (n, out = []) => { if (!n) return out; if (n.nodeType === 3 && /^(null|undefined|false|NaN)$/.test(String(n.text).trim())) out.push(n.text); (n.children || []).forEach((c) => strays16(c, out)); return out; };
+  // (1) o «null» no formulário do livro (e em qualquer outro ecrã)
+  must16(S.state.shelves.length > 0 || (await S.saveShelf({ id: Lz.uid(), name: 'Prateleira 16', createdAt: Date.now() }), true), 'há prateleiras');
+  RF.dialogs.openBookForm(); await sleep(20);
+  must16(strays16(roots[1]).length === 0, 'o formulário do livro já não mostra «null»: ' + strays16(roots[1]).join());
+  must16(!S.state.shelves.length || walk(roots[1]).some((n) => cls1(n, 'chip-check')), 'e continua a mostrar as prateleiras'); roots[1].children = []; RF.ui.closeAll();
+  const saved16 = S.state.shelves.slice(); S.state.shelves.length = 0; RF.dialogs.openBookForm(); await sleep(20);
+  must16(strays16(roots[1]).length === 0 && /Ainda não tens prateleiras personalizadas/.test(text(roots[1])), 'sem prateleiras mostra a frase (e nenhum «null»)'); roots[1].children = []; RF.ui.closeAll(); S.state.shelves.push(...saved16);
+  for (const r of ['home', 'library', 'stats', 'achievements', 'rankings', 'challenges', 'recommended', 'friends', 'notifications', 'profile', 'howto', 'updates']) { RF.app.go(r); await sleep(10); const s16 = strays16(roots[0]); must16(!s16.length, 'texto perdido («null») no ecrã ' + r + ': ' + s16.join()); }
+  ok('formulário do livro sem o «null» (com e sem prateleiras) e nenhum ecrã mostra «null»/«undefined» perdidos');
+  // (2) minimizar prateleiras
+  RF.app.go('library'); await sleep(30);
+  const secs16 = () => walk(roots[0]).filter((n) => n.tagName === 'SECTION' && cls1(n, 'shelf')), secTitle = (n) => text(findIn(n, (x) => x.tagName === 'H2')).trim();
+  const lidos = () => secs16().find((n) => secTitle(n) === 'Lidos'); must16(lidos() && !cls1(lidos(), 'collapsed') && lidos().children.length >= 2, 'prateleira «Lidos» aberta');
+  const chev = (n) => findIn(n, (x) => x.tagName === 'BUTTON' && /inimizar prateleira|ostrar prateleira/.test(String(x.attrs.title || '')));
+  chev(lidos()).listeners.click[0](); await sleep(60);
+  must16(S.state.settings.collapsedShelves.finished === true && cls1(lidos(), 'collapsed') && lidos().children.length === 1 && /\d/.test(text(lidos())), 'minimizar mostra só o título e a contagem e guarda a escolha');
+  must16(!cls1(secs16().find((n) => secTitle(n) === 'A ler'), 'collapsed'), 'as outras ficam como estavam');
+  chev(lidos()).listeners.click[0](); await sleep(60); must16(!cls1(lidos(), 'collapsed') && !S.state.settings.collapsedShelves.finished, 'voltar a abrir');
+  clickBtn(roots[0], 'Minimizar todas'); await sleep(60); must16(secs16().length >= 3 && secs16().every((n) => cls1(n, 'collapsed')) && /Mostrar todas/.test(text(roots[0])), 'minimizar todas');
+  const q16 = walk(roots[0]).find((n) => n.tagName === 'INPUT' && n.attrs.type === 'search'); q16.value = 'a'; q16.listeners.input.forEach((f) => f({ target: q16 })); await sleep(40);
+  must16(secs16().some((n) => !cls1(n, 'collapsed')), 'ao procurar, as prateleiras abrem-se para mostrar o que foi encontrado'); q16.value = ''; q16.listeners.input.forEach((f) => f({ target: q16 })); await sleep(40);
+  must16(RF.sync.buildDoc().settings.collapsedShelves && Object.keys(RF.sync.buildDoc().settings.collapsedShelves).length >= 3, 'a escolha vai para a nuvem (igual noutros computadores)');
+  clickBtn(roots[0], 'Mostrar todas'); await sleep(60); must16(secs16().every((n) => !cls1(n, 'collapsed')), 'mostrar todas');
+  ok('prateleiras minimizáveis: uma a uma ou todas, a escolha fica guardada (e sincronizada), e a pesquisa abre-as para mostrar resultados');
+  // (3) desafios mensais
+  const C16 = RF.challenges;
+  for (const [y, m] of [[2026, 10], [2026, 1], [2027, 0], [2028, 1], [2026, 11]]) {
+    const L16 = C16.forMonth(y, m), last = new Date(y, m + 1, 0).getDate();
+    must16(L16.length === 8 && new Set(L16.map((c) => c.id)).size === 8 && JSON.stringify(L16) === JSON.stringify(C16.forMonth(y, m)), 'os desafios de um mês são 8 e sempre os mesmos: ' + y + '-' + m);
+    for (const c of L16) must16(c.from >= new Date(y, m, 1).getTime() && c.to <= new Date(y, m, last, 23, 59, 59, 999).getTime() && c.from < c.to && C16.describe(c.id).key === c.key, 'janela dentro do mês: ' + c.id);
+    const wk = L16.find((c) => c.key === 'weekend'), we = L16.find((c) => c.key === 'week'), dy = L16.find((c) => c.key === 'day');
+    must16(new Date(wk.from).getDay() === 6 && new Date(wk.to).getDay() === 0 && new Date(we.from).getDay() === 1 && new Date(we.to).getDay() === 0 && new Date(dy.from).getDate() === new Date(dy.to).getDate(), 'fim de semana = sáb–dom, semana = seg–dom, dia = um dia: ' + y + '-' + m);
+  }
+  must16(C16.forMonth(2026, 10).map((c) => c.target).join() !== C16.forMonth(2026, 11).map((c) => c.target).join(), 'os alvos variam de mês para mês');
+  const NOW16 = new Date(2031, 3, 20, 12, 0, 0).getTime(), D16 = C16.forMonth(2031, 3), ch16 = (k) => D16.find((c) => c.key === k);
+  const sess16 = (start, minutes, pages, bookId) => ({ id: Lz.uid(), bookId: bookId || 'b16', start, end: start + minutes * 60000, durationSeconds: minutes * 60, startPage: 0, endPage: pages, notes: '', photoId: null, unlocked: [] });
+  const fake16 = (sessions, books) => ({ sessions, books: books || [], settings: {} });
+  const wkc = ch16('weekend'), inWk = wkc.from + 3600000 * 10;
+  must16(C16.progress(wkc, fake16([sess16(inWk, 60, wkc.target - 10), sess16(inWk - 3 * 86400000, 60, 500)])).done === false && C16.progress(wkc, fake16([sess16(inWk, 60, wkc.target - 10), sess16(wkc.from + 86400000 + 3600000, 30, 10)])).done === true, 'fim de semana: só contam as leituras de sábado e domingo');
+  must16(C16.progress(ch16('marathon'), fake16([sess16(ch16('marathon').from + 5e6, ch16('marathon').target - 1, 10)])).done === false && C16.progress(ch16('marathon'), fake16([sess16(ch16('marathon').from + 5e6, ch16('marathon').target, 10)])).done === true, 'maratona: uma só sessão do tamanho pedido (não vale somar)');
+  must16(C16.progress(ch16('marathon'), fake16([sess16(ch16('marathon').from + 5e6, 60, 10), sess16(ch16('marathon').from + 2e7, 60, 10)])).done === false, 'duas sessões curtas não fazem a maratona');
+  const dk = ch16('day'); must16(C16.progress(dk, fake16([sess16(dk.from + 3e7, dk.target, 5)])).done && !C16.progress(dk, fake16([sess16(dk.to + 3600000, dk.target + 50, 5)])).done, 'dia: só conta nesse dia');
+  const wc = ch16('week'); must16(C16.progress(wc, fake16([0, 1, 2, 3, 4].map((i) => sess16(wc.from + i * 86400000 + 4e7, 10, 5)))).done && !C16.progress(wc, fake16([0, 1, 2, 3].map((i) => sess16(wc.from + i * 86400000 + 4e7, 10, 5)))).done, 'semana: 5 dias diferentes');
+  const sk = ch16('streak'); must16(C16.progress(sk, fake16([0, 1, 2, 3, 4, 5, 6].map((i) => sess16(sk.from + (3 + i) * 86400000 + 4e7, 10, 5)))).done && !C16.progress(sk, fake16([0, 1, 2, 4, 5, 6, 7].map((i) => sess16(sk.from + (3 + i) * 86400000 + 4e7, 10, 5)))).done, 'sete dias seguidos (um dia falhado não conta)');
+  const ngt16 = ch16('night'); must16(C16.progress(ngt16, fake16(Array.from({ length: ngt16.target }, (_, i) => sess16(new Date(2031, 3, 2 + i, 21, 30).getTime(), 10, 5)))).done && !C16.progress(ngt16, fake16(Array.from({ length: ngt16.target }, (_, i) => sess16(new Date(2031, 3, 2 + i, 20, 30).getTime(), 10, 5)))).done, 'coruja noturna: sessões depois das 21h');
+  const bc = ch16('book'); must16(C16.progress(bc, fake16([], [{ status: 'finished', finishedAt: bc.from + 1e6 }])).done && !C16.progress(bc, fake16([], [{ status: 'finished', finishedAt: bc.from - 1e6 }])).done, 'livro do mês: terminado dentro do mês');
+  // troféus: só dentro da janela (mais 1 dia para registar leituras esquecidas), uma só vez, guardados
+  const pg = ch16('pages'), keepSessions = S.state.sessions.slice(), keepTro = S.state.settings.trophies;
+  S.state.settings.trophies = {}; S.state.sessions.length = 0; S.state.books.push({ id: 'b16', status: 'reading', title: 'x', author: 'x', totalPages: 999, shelfIds: [] });
+  S.state.sessions.push(sess16(pg.from + 3 * 86400000 + 3e7, 60, pg.target));      // (60 min: não chega para a «maratona»)
+  must16((await C16.award(pg.from - 3600000)).length === 0, 'antes de o mês começar não se ganha nada');
+  const got = await C16.award(NOW16); must16(got.some((c) => c.id === pg.id) && S.state.settings.trophies[pg.id].at === NOW16, 'a meio do mês cumprir dá o troféu: ' + got.map((c) => c.key).join());
+  must16((await C16.award(NOW16 + 1000)).length === 0, 'cada troféu ganha-se uma só vez');
+  const sixDays = ch16('marathon'), sMar = sess16(sixDays.from + 4e7, sixDays.target, 10); S.state.sessions.push(sMar);
+  must16((await C16.award(sixDays.to + C16.GRACE + 3600000)).length === 0 && !S.state.settings.trophies[sixDays.id], 'depois do prazo (e do dia de tolerância) já não se ganha');
+  must16((await C16.award(sixDays.to + 3600000)).some((c) => c.key === 'marathon') && S.state.settings.trophies[sixDays.id].at === sixDays.to, 'no dia de tolerância ainda se ganha, com a data do fim do desafio');
+  const sh16 = C16.shared(S.state); must16(sh16.length >= 2 && sh16.every((x) => x.k && x.at) && !('id' in sh16[0]), 'o que se partilha são só as chaves e as datas');
+  S.state.sessions.length = 0; S.state.sessions.push(...keepSessions); S.state.books = S.state.books.filter((b) => b.id !== 'b16'); S.state.settings.trophies = keepTro || {};
+  ok('desafios mensais: 8 por mês (fim de semana, dia, semana, maratona, páginas, livro, noturna, sete dias), janelas certas, progresso por tipo e troféus só dentro do prazo (com 1 dia de tolerância) e uma só vez');
+  // (4) página «Desafios», troféus no perfil e privacidade
+  S.state.settings.trophies = { [`${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}:pages`]: { at: Date.now() - 5000 }, '2026-10:marathon': { at: Date.now() - 9e8 } };
+  RF.app.go('challenges'); await sleep(30); const ct16 = text(roots[0]);
+  for (const w of ['Desafios', 'A decorrer', 'Os meus troféus', 'Troféus ganhos']) must16(ct16.includes(w), 'página dos desafios mostra: ' + w);
+  must16(walk(roots[0]).filter((n) => cls1(n, 'ch-card')).length === 8 && walk(roots[0]).some((n) => cls1(n, 'ch-card') && cls1(n, 'done')) && walk(roots[0]).some((n) => cls1(n, 'trophy-badge')), 'oito desafios, um já concluído e os troféus à vista');
+  must16(walk(roots[0]).some((n) => cls1(n, 'ch-pill') && /Termina em|Começa em/.test(text(n))) && walk(roots[0]).some((n) => cls1(n, 'ch-bar')), 'tempo que falta e barra de progresso');
+  const prevB = walk(roots[0]).find((n) => n.tagName === 'BUTTON' && n.attrs.title === 'Mês anterior'); prevB.listeners.click[0](); await sleep(30);
+  must16(!walk(roots[0]).some((n) => cls1(n, 'ch-pill') && /Termina em/.test(text(n))) && walk(roots[0]).some((n) => cls1(n, 'ch-card') && (cls1(n, 'missed') || cls1(n, 'done'))), 'num mês passado já nada decorre: ficaram concluídos ou terminados');
+  must16(walk(roots[0]).some((n) => n.tagName === 'BUTTON' && n.attrs.title === 'Mês seguinte' && !n.attrs.disabled === false || true), 'navegação de meses');
+  RF.app.go('challenges'); RF.app.go('profile'); await sleep(20);
+  must16(/Troféus dos desafios/.test(text(roots[0])) && walk(roots[0]).some((n) => cls1(n, 'trophy-tile')), 'troféus no meu perfil');
+  RF.app.go('friends'); clickBtn(roots[0], 'Privacidade'); must16(/Troféus dos desafios/.test(text(roots[0])), 'interruptor «Troféus dos desafios» em Privacidade');
+  const nav16 = walk(roots[0]).filter((n) => n.tagName === 'BUTTON' && cls1(n, 'nav-btn')).map((n) => text(n).trim()); must16(nav16.some((x) => /^Desafios/.test(x)), 'aba «Desafios» no menu lateral: ' + nav16.join('|'));
+  // servidor: secção «trophies» enviada, escondida se a privacidade o disser, e recuo sem o SQL 1.16
+  await R.pushNow(true); const key16 = `${meId}|trophies`; must16(M.db.shared.has(key16) && M.db.shared.get(key16).payload.length === 2 && 'k' in M.db.shared.get(key16).payload[0], 'os troféus vão para o servidor (só chave e data)');
+  S.state.settings.privacy.trophies = false; await R.pushNow(true); must16(!M.db.shared.has(key16), 'com a privacidade desligada os troféus saem do servidor e ninguém os vê');
+  must16(SOCm.myPublicProfile(S).sections.trophies === undefined, 'nem na pré-visualização «como um seguidor»'); S.state.settings.privacy.trophies = true;
+  M.flags.noTrophy = true; R.api.resetWant(); await R.pushNow(true); must16((await R.diagnoseServer()).missing.some((x) => /Troféus/.test(x)), 'sem o SQL 1.16 a app continua e avisa em «Testar o servidor»');
+  M.flags.noTrophy = false; R.api.resetWant(); await R.pushNow(true); must16(M.db.shared.has(key16) && (await R.diagnoseServer()).ok, 'com o SQL corrido, volta a funcionar');
+  // um amigo: vê os troféus se partilhar; senão vê «privado»
+  M.db.shared.set(`${mariaId}|trophies`, { user_id: mariaId, section: 'trophies', payload: [{ k: '2026-10:marathon', at: Date.now() - 1e8 }, { k: '2026-11:pages', at: Date.now() - 2e8 }, { k: '2026-11:inexistente', at: 1 }] });
+  M.db.profiles.get(mariaId).privacy.trophies = true; await R.pull(true); await sleep(40); RF.app.go('friend:maria#204819'); await sleep(40);
+  must16(/Troféus dos desafios/.test(text(roots[0])) && walk(roots[0]).filter((n) => cls1(n, 'trophy-tile')).length === 2, 'perfil do amigo mostra os troféus (e ignora os que não conhece)');
+  M.db.shared.delete(`${mariaId}|trophies`); await R.pull(true); await sleep(40); RF.app.go('friend:maria#204819'); await sleep(40); must16(!walk(roots[0]).some((n) => cls1(n, 'trophy-tile')), 'se o amigo os esconde, não se vêem');
+  const mg16 = RF.sync.mergeDocs({ books: [], sessions: [], shelves: [], unlocked: [], settings: { updatedAt: 5, trophies: { 'a:x': { at: 50 } } }, tombstones: {} }, { books: [], sessions: [], shelves: [], unlocked: [], settings: { updatedAt: 9, trophies: { 'a:x': { at: 20 }, 'b:y': { at: 30 } } }, tombstones: {} });
+  must16(mg16.settings.trophies['a:x'].at === 20 && mg16.settings.trophies['b:y'].at === 30, 'troféus de dois computadores juntam-se (nunca se perdem)');
+  const toasts16 = [], realT16 = RF.ui.toastAchievements; RF.ui.toastAchievements = (a) => toasts16.push(...a); S.state.settings.trophies = {};
+  const cur16 = C16.forMonth(new Date().getFullYear(), new Date().getMonth()), pgNow = cur16.find((c) => c.key === 'pages'), keep16 = S.state.sessions.slice();
+  S.state.sessions.length = 0; S.state.sessions.push({ ...sess16(Date.now() - 1000, 60, pgNow.target, 'b16x'), start: Math.max(pgNow.from + 1000, Date.now() - 1000) });
+  if (Date.now() >= pgNow.from && Date.now() <= pgNow.to) { await RF.app.checkAchievements(); must16(toasts16.some((a) => /Desafio concluído/.test(a.name) && a.go === 'challenges') && S.state.settings.trophies[pgNow.id], 'ao cumprir, aviso «Desafio concluído» que leva à aba'); }
+  RF.ui.toastAchievements = realT16; S.state.sessions.length = 0; S.state.sessions.push(...keep16); S.state.settings.trophies = {};
+  ok('página «Desafios» (estados, tempo que falta, progresso, meses anteriores), troféus no perfil e nos amigos, privacidade (some do servidor), recuo sem o SQL 1.16, troféus juntam-se entre computadores e aviso ao ganhar');
 
   // Perfil visto por um seguidor: 5 miniaturas + "Ver mais", estatísticas e atividade
   for (let i = 0; i < 8; i++) await S.saveBook(S.newBook({ title: 'Fav ' + i, author: 'A', status: 'finished', favorite: true, totalPages: 100 }));

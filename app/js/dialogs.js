@@ -67,7 +67,7 @@
               const name = await UI.promptDialog({ title: t('Nova prateleira'), label: t('Nome da prateleira'), confirmLabel: t('Criar') });
               if (name) { const sh = { id: L.uid(), name, createdAt: Date.now() }; await S.saveShelf(sh); d.shelfIds = [...d.shelfIds, sh.id]; paintShelves(); await RF.app.checkAchievements(); }
             } }, icon('plus', 12), t('Nova prateleira'))),
-          S.state.shelves.length ? null : h('p', { class: 'muted small' }, t('Ainda não tens prateleiras personalizadas.')));
+          ...(S.state.shelves.length ? [] : [h('p', { class: 'muted small' }, t('Ainda não tens prateleiras personalizadas.'))]));       // (nunca passar «null» a replaceChildren: o DOM escreve a palavra «null»)
       }
       paintSeg(); paintStatus(); paintFlags(); paintCover(); paintSpine(); paintShelves();
 

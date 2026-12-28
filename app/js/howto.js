@@ -40,7 +40,9 @@
       X("Conquistas tem 150 medalhas em 25 categorias, cada uma com 6 níveis. Passa o rato por cima de uma medalha para ver o que é preciso fazer.",
         "Achievements has 150 medals in 25 categories, each with 6 levels. Hover over a medal to see what it takes."),
       X("Rankings compara-te com os amigos que segues: tempo, páginas, livros, ritmo, sequência e nível, por semana, mês ou total.",
-        "Rankings compares you with the friends you follow: time, pages, books, pace, streak and level, by week, month or total.")
+        "Rankings compares you with the friends you follow: time, pages, books, pace, streak and level, by week, month or total."),
+      X("Em «Desafios» há todos os meses vários desafios com tempo limite (um fim de semana, um dia, uma semana ou o mês todo), ao estilo dos da Garmin: só os consegues ganhar enquanto decorrem. Cada um que cumprires dá um troféu, que fica no teu perfil (podes escondê-lo em Amigos > Privacidade).",
+        "In «Challenges» there are several time-limited challenges every month (a weekend, a day, a week or the whole month), Garmin-style: you can only win them while they are running. Each one you complete earns a trophy that appears on your profile (you can hide it in Friends > Privacy).")
     ] },
     { id: "reco", icon: "gift", title: X("Recomendados", "Recommended"), items: [
       X("Descobre livros em alta (referência Wook), do catálogo e recomendados pelos amigos. O botão «Quero ler» leva-os para a tua estante.",

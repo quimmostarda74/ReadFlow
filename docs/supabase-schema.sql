@@ -480,3 +480,16 @@ create trigger cflows_notify_trg after insert on public.comment_flows for each r
 
 -- 4) Pede ao servidor para reconhecer já as tabelas e colunas novas
 notify pgrst, 'reload schema';
+
+-- 10) Troféus dos desafios (versão 1.16): a secção «trophies» passa a ser aceite nas partilhas ----------------
+do $$
+declare c record;
+begin
+  for c in select conname from pg_constraint
+           where conrelid = 'public.shared'::regclass and contype = 'c' and pg_get_constraintdef(oid) like '%section%' loop
+    execute format('alter table public.shared drop constraint %I', c.conname);
+  end loop;
+  alter table public.shared add constraint shared_section_check
+    check (section in ('bio','reading','finished','favorites','recommendations','wantToRead','trophies','achievements','activity','stats'));
+end $$;
+notify pgrst, 'reload schema';

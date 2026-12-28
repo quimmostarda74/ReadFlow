@@ -3329,6 +3329,206 @@
 [
 "Concluído",
 "Completed"
+],
+[
+"A decorrer",
+"In progress"
+],
+[
+"Ainda não ganhaste nenhum troféu. Cumpre um desafio a decorrer!",
+"You haven't won any trophies yet. Complete a challenge that's in progress!"
+],
+[
+"Brevemente",
+"Coming soon"
+],
+[
+"Começa em {n} dias",
+"Starts in {n} days"
+],
+[
+"Começa em {n} h",
+"Starts in {n} h"
+],
+[
+"Concluídos",
+"Completed"
+],
+[
+"Coruja noturna",
+"Night owl"
+],
+[
+"Desafio concluído: {name}",
+"Challenge completed: {name}"
+],
+[
+"Desafios",
+"Challenges"
+],
+[
+"Desafios com tempo limite: só os consegues ganhar enquanto estão a decorrer. Cada um dá um troféu para o teu perfil.",
+"Time-limited challenges: you can only win them while they are running. Each one earns a trophy for your profile."
+],
+[
+"Dia {day} de {month}",
+"Day {day} of {month}"
+],
+[
+"Escolhe que prateleiras queres ver",
+"Choose which shelves you want to see"
+],
+[
+"Escondidos de quem te segue (Amigos > Privacidade).",
+"Hidden from your followers (Friends > Privacy)."
+],
+[
+"Faz uma única sessão de {n} minutos ou mais, sem parar.",
+"Do a single session of {n} minutes or more, without stopping."
+],
+[
+"Faz {n} sessões de leitura que comecem depois das 21h.",
+"Do {n} reading sessions that start after 9 pm."
+],
+[
+"Fim de semana de {month}",
+"{month} weekend"
+],
+[
+"Livro de {month}",
+"{month} book"
+],
+[
+"Lê durante {n} dias seguidos sem falhar nenhum.",
+"Read for {n} days in a row without missing any."
+],
+[
+"Lê em {n} dias diferentes entre {from} e {to}.",
+"Read on {n} different days between {from} and {to}."
+],
+[
+"Lê pelo menos {n} minutos nesse dia.",
+"Read at least {n} minutes that day."
+],
+[
+"Lê {n} páginas durante o mês.",
+"Read {n} pages during the month."
+],
+[
+"Lê {n} páginas entre sábado e domingo ({from} e {to}).",
+"Read {n} pages between Saturday and Sunday ({from} and {to})."
+],
+[
+"Maratona de leitura",
+"Reading marathon"
+],
+[
+"Minimizar prateleira",
+"Minimise shelf"
+],
+[
+"Minimizar todas",
+"Minimise all"
+],
+[
+"Mostrar prateleira",
+"Show shelf"
+],
+[
+"Mostrar todas",
+"Show all"
+],
+[
+"Mês anterior",
+"Previous month"
+],
+[
+"Mês seguinte",
+"Next month"
+],
+[
+"Neste mês",
+"This month"
+],
+[
+"O mês todo",
+"The whole month"
+],
+[
+"Os meus troféus",
+"My trophies"
+],
+[
+"Os teus troféus aparecem no teu perfil, para quem te segue. Podes escondê-los em Amigos > Privacidade.",
+"Your trophies show on your profile, for the people who follow you. You can hide them in Friends > Privacy."
+],
+[
+"Os teus troféus estão escondidos de quem te segue (Amigos > Privacidade).",
+"Your trophies are hidden from your followers (Friends > Privacy)."
+],
+[
+"Páginas de {month}",
+"{month} pages"
+],
+[
+"Semana de leitura",
+"Reading week"
+],
+[
+"Sete dias seguidos",
+"Seven days in a row"
+],
+[
+"Termina em {n} dias",
+"Ends in {n} days"
+],
+[
+"Termina em {n} h",
+"Ends in {n} h"
+],
+[
+"Termina um livro durante o mês.",
+"Finish a book during the month."
+],
+[
+"Terminados sem conclusão",
+"Ended without completion"
+],
+[
+"Terminou",
+"Ended"
+],
+[
+"Troféus dos desafios",
+"Challenge trophies"
+],
+[
+"Troféus ganhos",
+"Trophies won"
+],
+[
+"Ver desafios",
+"See challenges"
+],
+[
+"Visíveis para quem te segue.",
+"Visible to the people who follow you."
+],
+[
+"dias seguidos",
+"days in a row"
+],
+[
+"páginas",
+"pages"
+],
+[
+"sessões",
+"sessions"
+],
+[
+"{v} de {n} {unit}",
+"{v} of {n} {unit}"
 ]
 ]);
 })(typeof window !== 'undefined' ? window : globalThis);

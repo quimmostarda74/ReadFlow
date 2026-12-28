@@ -35,7 +35,7 @@
   }
 
   /** Marca dourada na atividade que concluiu um livro. */
-  const doneBadge = (on) => (on ? h('div', { class: 'done-badge' }, icon('trophy', 14), t('Concluído')) : null);
+  const doneBadge = (on) => (on ? h('div', { class: 'done-badge' }, icon('cup', 14), t('Concluído')) : null);
   function unlockChips(ids) {
     const items = (ids || []).map((id) => L.achById[id]).filter(Boolean);
     if (!items.length) return null;
@@ -151,6 +151,37 @@
     }
     if (ctx && ctx.handle && ctx.book) btns.push(h('button', { class: 'btn small-btn', onClick: () => showBook(findBookByTitle(ctx.handle, ctx.book), ctx.handle) }, icon('book', 14), t('Ver livro')));
     return btns.length ? h('div', { class: 'stack tight act-bar' }, h('div', { class: 'row gap wrap' }, ...btns), thread) : null;
+  }
+
+  /* ---------- Desafios mensais e troféus ---------- */
+  const trophyBadge = (tier, size) => h('span', { class: 'trophy-badge ' + tier, style: { width: size + 'px', height: size + 'px' } }, icon('cup', Math.round(size * 0.55)));
+  const trophyTile = (ch, at) => { const C = RF.challenges, tx = C.textOf(ch); return h('div', { class: 'trophy-tile', title: tx.desc }, trophyBadge(ch.tier, 52), h('span', { class: 'medal-name' }, tx.title), h('span', { class: 'muted tiny' }, C.monthLabel(ch.y, ch.m))); };
+  let chOffset = 0;                                      // 0 = este mês, -1 = o mês passado…
+  function challengesPage() {
+    const C = RF.challenges, now = Date.now(), d = new Date(now), ref = new Date(d.getFullYear(), d.getMonth() + chOffset, 1), y = ref.getFullYear(), m = ref.getMonth();
+    const list = C.listFor(y, m, S.state, now), mine = C.earned(S.state);
+    const card = (x) => {
+      const tx = C.textOf(x.ch);
+      return h('div', { class: 'card ch-card ' + x.status },
+        h('div', { class: 'row gap' }, x.status === 'done' ? trophyBadge(x.ch.tier, 48) : h('span', { class: 'ch-ico ' + x.ch.tier }, icon(x.ch.icon, 22)),
+          h('div', { class: 'stack tight grow' },
+            h('div', { class: 'row between center wrap' }, h('strong', { class: 'serif' }, tx.title), h('span', { class: 'ch-pill ' + x.status }, C.statusText(x, now))),
+            h('p', { class: 'muted small' }, tx.desc),
+            h('div', { class: 'ch-bar' }, h('i', { style: { width: Math.round(x.prog.pct * 100) + '%' } })),
+            h('div', { class: 'row between small muted' }, h('span', null, C.valueText(x.ch, x.prog)), h('span', null, C.windowText(x.ch))))));
+    };
+    const groups = [['active', t('A decorrer')], ['upcoming', t('Brevemente')], ['done', t('Concluídos')], ['missed', t('Terminados sem conclusão')]];
+    const doneNow = list.filter((x) => x.status === 'done').length;
+    return h('div', { class: 'page narrow' },
+      pageHead(t('Desafios'), t('Desafios com tempo limite: só os consegues ganhar enquanto estão a decorrer. Cada um dá um troféu para o teu perfil.'),
+        h('div', { class: 'row gap center' }, h('button', { class: 'icon-btn', title: t('Mês anterior'), disabled: chOffset <= -11, onClick: () => { if (chOffset > -11) { chOffset--; RF.app.refresh(); } } }, icon('chevronLeft', 18)),
+          h('strong', { class: 'serif' }, C.monthLabel(y, m)),
+          h('button', { class: 'icon-btn', title: t('Mês seguinte'), disabled: chOffset >= 0, onClick: () => { if (chOffset < 0) { chOffset++; RF.app.refresh(); } } }, icon('chevronRight', 18)))),
+      h('div', { class: 'tiles three' }, tile('cup', t('Troféus ganhos'), String(mine.length)), tile('target', t('Neste mês'), doneNow + ' / ' + list.length), tile('clock', t('A decorrer'), String(list.filter((x) => x.status === 'active').length))),
+      ...groups.map(([k, label]) => { const xs = list.filter((x) => x.status === k); return xs.length ? h('div', { class: 'stack' }, h('h2', { class: 'serif' }, label + ' · ' + xs.length), ...xs.map(card)) : null; }).filter(Boolean),
+      h('div', { class: 'card stack' }, h('h3', { class: 'row gap center' }, icon('cup', 16), t('Os meus troféus'), h('span', { class: 'count' }, String(mine.length))),
+        mine.length ? h('div', { class: 'trophy-grid' }, ...mine.map((x) => trophyTile(x.ch, x.at))) : h('span', { class: 'muted small' }, t('Ainda não ganhaste nenhum troféu. Cumpre um desafio a decorrer!')),
+        h('p', { class: 'muted small' }, S.state.settings.privacy.trophies !== false ? t('Os teus troféus aparecem no teu perfil, para quem te segue. Podes escondê-los em Amigos > Privacidade.') : t('Os teus troféus estão escondidos de quem te segue (Amigos > Privacidade).'))));
   }
 
   /* ---------- Notificações (Flows, críticas, respostas e menções às tuas atividades) ---------- */
@@ -293,19 +324,25 @@
     const open = (b) => RF.app.go('book:' + b.id);
     const levelNames = ['', t('Equilibrada'), t('Compacta'), t('Muito cheia')];
 
+    const collapsedMap = () => st.settings.collapsedShelves || {};
+    const secIds = () => ['reading', 'finished', 'wantToRead', ...st.shelves.map((sh) => sh.id)];
+    const toggleSec = async (secId) => { const c = { ...collapsedMap() }; if (c[secId]) delete c[secId]; else c[secId] = true; st.settings.collapsedShelves = c; await S.saveSettings(); RF.app.refresh(); };
     function section(title, ic, books0, shelf, featured, secId) {
+      const searching = !!libQuery.trim(), collapsed = !!collapsedMap()[secId] && !searching;       // ao procurar, as minimizadas abrem-se sozinhas
       const books = RF.shelf.orderBooks(secId, books0), hasOrder = !!(((st.settings.shelfOrder || {})[secId] || {}).ids || []).length;
-      const res = RF.shelf.renderCase(books, { style, width: W, featured: featured || new Set(), onOpen: open, reorder: !libQuery.trim() && books.length > 1 ? { id: secId, all: books, onDone: () => RF.app.refresh() } : null });
-      return h('section', { class: 'shelf' }, h('div', { class: 'shelf-head' }, icon(ic, 18), h('h2', { class: 'serif' }, title), h('span', { class: 'count' }, String(books.length)),
-        style !== 'covers' && res.level > 0 ? h('span', { class: 'level-chip', title: t('Os livros reorganizam-se para caberem mais') }, levelNames[res.level]) : null, h('span', { class: 'grow' }),
-        hasOrder ? h('button', { class: 'icon-btn', title: t('Repor a ordem'), onClick: async () => { await RF.shelf.resetOrder(secId); RF.app.refresh(); } }, icon('rotate', 16)) : null,
+      const res = collapsed ? null : RF.shelf.renderCase(books, { style, width: W, featured: featured || new Set(), onOpen: open, reorder: !searching && books.length > 1 ? { id: secId, all: books, onDone: () => RF.app.refresh() } : null });
+      return h('section', { class: 'shelf' + (collapsed ? ' collapsed' : '') }, h('div', { class: 'shelf-head' },
+        h('button', { class: 'icon-btn shelf-toggle', title: collapsed ? t('Mostrar prateleira') : t('Minimizar prateleira'), onClick: () => toggleSec(secId) }, icon(collapsed ? 'chevronRight' : 'chevronDown', 18)),
+        icon(ic, 18), h('h2', { class: 'serif link', onClick: () => toggleSec(secId) }, title), h('span', { class: 'count' }, String(books.length)),
+        res && style !== 'covers' && res.level > 0 ? h('span', { class: 'level-chip', title: t('Os livros reorganizam-se para caberem mais') }, levelNames[res.level]) : null, h('span', { class: 'grow' }),
+        hasOrder && !collapsed ? h('button', { class: 'icon-btn', title: t('Repor a ordem'), onClick: async () => { await RF.shelf.resetOrder(secId); RF.app.refresh(); } }, icon('rotate', 16)) : null,
         shelf ? h('button', { class: 'icon-btn', title: t('Renomear'), onClick: async () => {
           const name = await UI.promptDialog({ title: t('Renomear prateleira'), label: t('Nome'), value: shelf.name });
           if (name) { shelf.name = name; await S.saveShelf(shelf); RF.app.refresh(); }
         } }, icon('edit', 16)) : null,
         shelf ? h('button', { class: 'icon-btn', title: t('Apagar prateleira'), onClick: async () => {
           if (await UI.confirmDialog({ title: t('Apagar «{name}»?', { name: shelf.name }), message: t('Os livros não são apagados.'), confirmLabel: t('Apagar'), danger: true })) { await S.deleteShelf(shelf.id); RF.app.refresh(); }
-        } }, icon('trash', 16)) : null), res.node);
+        } }, icon('trash', 16)) : null), res ? res.node : null);
     }
     function paint() {
       room.replaceChildren();
@@ -335,6 +372,11 @@
       pageHead(h('span', { class: 'row gap center' }, libName(), h('button', { class: 'icon-btn', title: t('Mudar o nome da estante'), onClick: rename }, icon('edit', 18))), tn('books', st.books.length) + (st.books.length > 1 ? ' · ' + t('Arrasta os livros para mudar a ordem.') : ''), h('div', { class: 'row gap center wrap' },
         h('label', { class: 'search-box' }, icon('search', 16), h('input', { class: 'search', type: 'search', placeholder: t('Procurar livro ou autor'), value: libQuery, onInput: (e) => { libQuery = e.target.value; paint(); } })),
         h('div', { class: 'seg' }, segBtn('spines', 'columns', t('Lombadas')), segBtn('covers', 'grid', t('Capas'))),
+        h('button', { class: 'btn', id: 'collapse-all', title: t('Escolhe que prateleiras queres ver'), onClick: async () => {
+          const all = secIds(), allCollapsed = all.every((id) => collapsedMap()[id]);
+          st.settings.collapsedShelves = allCollapsed ? {} : Object.fromEntries(all.map((id) => [id, true])); await S.saveSettings(); RF.app.refresh();
+        } }, icon(secIds().every((id) => collapsedMap()[id]) ? 'chevronRight' : 'chevronDown', 16), secIds().every((id) => collapsedMap()[id]) ? t('Mostrar todas') : t('Minimizar todas')),
+        h('button', { class: 'btn', title: t('Escolhe que prateleiras queres ver'), onClick: async () => { const ids = ['reading', 'finished', 'wantToRead', ...st.shelves.map((sh) => sh.id)], all = ids.every((id) => (st.settings.collapsedShelves || {})[id]); st.settings.collapsedShelves = all ? {} : Object.fromEntries(ids.map((id) => [id, true])); await S.saveSettings(); RF.app.refresh(); } }, icon('layers', 16), ['reading', 'finished', 'wantToRead', ...st.shelves.map((sh) => sh.id)].every((id) => (st.settings.collapsedShelves || {})[id]) ? t('Mostrar todas') : t('Minimizar todas')),
         h('button', { class: 'btn', onClick: () => RF.shelf.openCustomize() }, icon('palette', 16), t('Personalizar')),
         h('button', { class: 'btn', onClick: async () => {
           const name = await UI.promptDialog({ title: t('Nova prateleira'), label: t('Nome da prateleira'), confirmLabel: t('Criar') });
@@ -664,7 +706,9 @@
         sec.activity.length > 3 ? h('button', { class: 'btn small-btn', onClick: () => ctx.onMore('activity') }, t('Ver mais')) : null),
         sec.activity.length ? h('div', { class: 'stack' }, ...sec.activity.slice(0, 3).map((a) => activityLine(a, p.owner))) : h('span', { class: 'muted small' }, '—')),
       sec.achievements === undefined ? lockedCard(t('Conquistas'), 'trophy') : h('div', { class: 'card stack' }, h('h3', { class: 'row gap center' }, icon('trophy', 16), t('Conquistas'), h('span', { class: 'count' }, String(sec.achievements.length))),
-        sec.achievements.length ? h('div', { class: 'medals' }, ...sec.achievements.map((id) => L.achById[id]).filter(Boolean).map((a) => h('div', { class: 'medal-btn', title: medalTip(a) }, UI.medal(a, true, 52), h('span', { class: 'medal-name' }, L.achTitle(a))))) : h('span', { class: 'muted small' }, '—')));
+        sec.achievements.length ? h('div', { class: 'medals' }, ...sec.achievements.map((id) => L.achById[id]).filter(Boolean).map((a) => h('div', { class: 'medal-btn', title: medalTip(a) }, UI.medal(a, true, 52), h('span', { class: 'medal-name' }, L.achTitle(a))))) : h('span', { class: 'muted small' }, '—')),
+      sec.trophies === undefined ? lockedCard(t('Troféus dos desafios'), 'cup') : h('div', { class: 'card stack' }, h('h3', { class: 'row gap center' }, icon('cup', 16), t('Troféus dos desafios'), h('span', { class: 'count' }, String(sec.trophies.length))),
+        sec.trophies.length ? h('div', { class: 'trophy-grid' }, ...sec.trophies.map((x) => ({ ...x, ch: RF.challenges.describe(x.k) })).filter((x) => x.ch).slice(0, 24).map((x) => trophyTile(x.ch, x.at))) : h('span', { class: 'muted small' }, '—')));
   }
 
   /** Lista completa (miniaturas de todos os livros ou todas as atividades). */
@@ -859,6 +903,15 @@
   const GITHUB_URL = 'https://github.com/quimmostarda74/ReadFlow';
   const ghLink = () => h('div', { class: 'gh-row' }, h('button', { class: 'gh-link', title: 'github.com/quimmostarda74/ReadFlow', onClick: () => { if (root.open) root.open(GITHUB_URL, '_blank', 'noopener'); } }, icon('github', 18), h('span', null, 'GitHub ReadFlow')));
 
+  /** Troféus dos desafios no meu perfil. */
+  function trophyCard() {
+    const C = RF.challenges, mine = C.earned(S.state);
+    return h('div', { class: 'card stack' }, h('div', { class: 'row between center wrap' }, h('h3', { class: 'row gap center' }, icon('cup', 16), t('Troféus dos desafios'), h('span', { class: 'count' }, String(mine.length))),
+      h('button', { class: 'btn small-btn', onClick: () => RF.app.go('challenges') }, icon('target', 14), t('Ver desafios'))),
+      mine.length ? h('div', { class: 'trophy-grid' }, ...mine.slice(0, 12).map((x) => trophyTile(x.ch, x.at))) : h('span', { class: 'muted small' }, t('Ainda não ganhaste nenhum troféu. Cumpre um desafio a decorrer!')),
+      h('p', { class: 'muted small' }, S.state.settings.privacy.trophies !== false ? t('Visíveis para quem te segue.') : t('Escondidos de quem te segue (Amigos > Privacidade).')));
+  }
+
   function profile() {
     const st = S.state, s = st.settings, tt = L.totals(st.sessions);
     const finished = st.books.filter((b) => b.status === 'finished').length, favs = st.books.filter((b) => b.favorite);
@@ -893,6 +946,7 @@
         h('div', { class: 'theme-row' }, ...THEME_NAMES.map(([id, name]) => h('button', { class: 'theme-card' + ((s.appTheme || 'classic') === id ? ' on' : ''), onClick: async () => { s.appTheme = id; await save(); RF.app.applyTheme(); RF.app.refresh(); } },
           h('div', { class: 'theme-prev', 'data-theme': id }, h('i', { class: 'tp-side' }), h('i', { class: 'tp-bar' }), h('i', { class: 'tp-card' }), h('i', { class: 'tp-card' })), h('span', { class: 'small strong' }, t(name))))),
         h('div', { class: 'field' }, h('span', null, t('Idioma')), h('div', { class: 'seg lang-seg' }, ...RF.i18n.LANGS.map((l) => h('button', { class: 'seg-btn' + (s.lang === l.id ? ' on' : ''), onClick: async () => { s.lang = l.id; RF.i18n.setLang(l.id); await save(); RF.app.applyTheme(); RF.app.refresh(); } }, icon('globe', 14), l.name))))),
+      trophyCard(),
       h('div', { class: 'card stack' }, h('h3', null, t('Metas')),
         h('label', { class: 'field' }, h('span', null, t('Meta de leitura diária (minutos)')), num('dailyGoal', 5, 600, 5)),
         h('label', { class: 'field' }, h('span', null, t('Meta de páginas por semana')), num('weeklyGoal', 10, 5000, 10))),
@@ -921,5 +975,5 @@
   }
 
   RF.updateText = updateText;
-  RF.views = { home, library, bookView, stats, achievements, rankings, updates, howto, notifications: notificationsPage, postView, notifications: notificationsPage, postView, recommended, friends, friendView, friendListView, profile };
+  RF.views = { home, library, bookView, stats, achievements, rankings, challenges: challengesPage, updates, howto, notifications: notificationsPage, postView, recommended, friends, friendView, friendListView, profile };
 })(typeof window !== 'undefined' ? window : globalThis);

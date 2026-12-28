@@ -6,7 +6,7 @@
 
   const PRIVACY_KEYS = [
     ['reading', 'O que estou a ler'], ['finished', 'Livros que já li'], ['favorites', 'Livros favoritos'],
-    ['recommendations', 'As minhas recomendações'], ['wantToRead', 'Quero ler'], ['bio', 'Descrição do perfil'], ['achievements', 'Conquistas'],
+    ['recommendations', 'As minhas recomendações'], ['wantToRead', 'Quero ler'], ['trophies', 'Troféus dos desafios'], ['bio', 'Descrição do perfil'], ['achievements', 'Conquistas'],
     ['activity', 'Atividade de leitura'], ['activityNotes', 'Notas e fotos das leituras na atividade'], ['stats', 'Estatísticas (tempo e páginas)'], ['reviews', 'Introdução Geral e avaliações dos livros']
   ];
 
@@ -64,6 +64,7 @@
     if (p.favorites) out.sections.favorites = books.filter((b) => b.favorite).map(mk);
     if (p.recommendations) out.sections.recs = books.filter((b) => b.recommend).map(mk);
     if (p.wantToRead !== false) out.sections.wantToRead = books.filter((b) => b.status === 'wantToRead').map(mk);
+    if (p.trophies !== false) out.sections.trophies = RF.challenges.shared(st);
     if (p.stats) out.sections.stats = statsOf(st);
     if (p.achievements) out.sections.achievements = [...st.unlocked.keys()];
     if (p.activity) out.sections.activity = activityOf(st, 60, { details: p.activityNotes !== false, local: true });
@@ -92,12 +93,13 @@
     if (p.favorites) out.favorites = list((b) => b.favorite);
     if (p.recommendations) out.recommendations = list((b) => b.recommend);
     if (p.wantToRead !== false) out.wantToRead = list((b) => b.status === 'wantToRead');
+    if (p.trophies !== false) out.trophies = RF.challenges.shared(st);
     if (p.achievements) out.achievements = [...st.unlocked.keys()];
     if (p.activity) out.activity = activityOf(st, 60, { details: p.activityNotes !== false, keys: coverKeys });
     if (p.stats) out.stats = statsOf(st);
     return out;
   }
-  const ALL_SECTIONS = ['bio', 'reading', 'finished', 'favorites', 'recommendations', 'wantToRead', 'achievements', 'activity', 'stats'];
+  const ALL_SECTIONS = ['bio', 'reading', 'finished', 'favorites', 'recommendations', 'wantToRead', 'trophies', 'achievements', 'activity', 'stats'];
 
   /** Converte as secções recebidas do servidor no formato do ecrã de perfil. `covers`: { ck: dataUrl } já descarregadas. */
   function fromServer(shared, covers) {
@@ -110,6 +112,7 @@
     if (shared.recommendations) sec.recs = mk(shared.recommendations);
     if (shared.wantToRead) sec.wantToRead = mk(shared.wantToRead);
     if (shared.stats) sec.stats = shared.stats;
+    if (shared.trophies) sec.trophies = shared.trophies;
     if (shared.achievements) sec.achievements = shared.achievements;
     if (shared.activity) sec.activity = shared.activity.map((a) => ({ ...a, photoData: (covers && a.pk && covers[a.pk]) || null, coverData: (covers && a.bk && covers[a.bk]) || null }));
     return sec;

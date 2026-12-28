@@ -6,7 +6,7 @@ const uuid = () => crypto.randomUUID();
 function createMock(opts = {}) {
   const key = opts.key || 'test-key';
   const db = { users: new Map(), tokens: new Map(), refresh: new Map(), profiles: new Map(), follows: [], shared: new Map(), covers: new Map(), vault: new Map(), flows: [], comments: [], cflows: [], notifs: [] };
-  const flags = { confirmEmails: !!opts.confirmEmails, down: false, invite: opts.invite || '', noCovers: false, noVault: false, noWant: false, noInter: false, interError: false, legacyInter: false, noCflows: false, noNotif: false };
+  const flags = { confirmEmails: !!opts.confirmEmails, down: false, invite: opts.invite || '', noCovers: false, noVault: false, noWant: false, noTrophy: false, noInter: false, interError: false, legacyInter: false, noCflows: false, noNotif: false };
   const log = [];
 
   const res = (status, body) => ({ ok: status >= 200 && status < 300, status, text: async () => (body === undefined || body === null ? '' : JSON.stringify(body)) });
@@ -152,6 +152,7 @@ function createMock(opts = {}) {
       if (method === 'POST') {
         const list = Array.isArray(body) ? body : [body];
         if (list.some((r) => r.user_id !== me)) return err(403, '42501', 'new row violates row-level security policy');
+        if (flags.noTrophy && list.some((r) => r.section === 'trophies')) return err(400, '23514', 'new row for relation "shared" violates check constraint "shared_section_check"');   // servidor sem o SQL 1.16
         if (flags.noWant && list.some((r) => r.section === 'wantToRead')) return err(400, '23514', 'new row for relation "shared" violates check constraint "shared_section_check"');   // servidor sem o SQL 1.9
         for (const r of list) db.shared.set(`${r.user_id}|${r.section}`, { user_id: r.user_id, section: r.section, payload: r.payload });
         return res(201);

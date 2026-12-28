@@ -7,7 +7,7 @@
   const { h, icon } = UI;
 
   const NAV = [['home', 'Início', 'home'], ['library', 'Estante', 'book'], ['stats', 'Estatísticas', 'chart'], ['achievements', 'Conquistas', 'trophy'],
-    ['rankings', 'Rankings', 'crown'], ['recommended', 'Recomendados', 'gift'], ['friends', 'Amigos', 'users'], ['notifications', 'Notificações', 'bell'], ['profile', 'Perfil', 'user'], ['howto', 'Como usar', 'help'], ['updates', 'Atualizações', 'download']];
+    ['rankings', 'Rankings', 'crown'], ['challenges', 'Desafios', 'target'], ['recommended', 'Recomendados', 'gift'], ['friends', 'Amigos', 'users'], ['notifications', 'Notificações', 'bell'], ['profile', 'Perfil', 'user'], ['howto', 'Como usar', 'help'], ['updates', 'Atualizações', 'download']];
   let route = 'home';
   let sideClock = null;
 
@@ -49,6 +49,8 @@
       if (fresh.length) { await S.unlock(fresh); if (silent !== true) UI.toastAchievements(fresh); }
       await RF.app.awardXp(silent === true);
       await RF.app.trackBestStreak();
+      const cups = await RF.challenges.award();
+      if (cups.length && silent !== true) UI.toastAchievements(cups.map((c) => ({ type: 'info', name: t('Desafio concluído: {name}', { name: RF.challenges.textOf(c).title }), go: 'challenges' })));
       const visuals = await RF.shelf.syncCosmetics(silent === true);
       if (visuals.length && silent !== true) UI.toastAchievements(visuals);
       return fresh;

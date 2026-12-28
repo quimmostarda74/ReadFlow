@@ -16,7 +16,7 @@
   const state = { user: null, lastSync: 0, syncing: false, offline: false };
   const cache = { following: [], followers: [], shared: {}, byHandle: {} };
   let known = null, lastHash = '', pushTimer = null, timers = [], hooks = { change() {}, notify() {}, badge() {} };
-  let serverCovers = null, coversOff = false, wantOff = false, lastUi = '';           // capas já enviadas / tabela de capas indisponível
+  let serverCovers = null, coversOff = false, wantOff = false, trophyOff = false, lastUi = '';           // capas já enviadas / tabela de capas indisponível
   // Flows (gostos) e Críticas Elaboradíssimas (comentários) nas atividades: flows[dono][atividade] = [...], comments[dono][atividade] = [...]
   const notif = { list: [], status: 'unknown', known: null, skip: 0 };                      // notificações (Flows, respostas, menções)
   const inter = { flows: {}, comments: {}, cflows: {}, status: 'unknown', known: null, skip: 0, ext: true, cflowOk: true };   // status: unknown | ok | missing (SQL por correr) | error (falha passageira)
@@ -63,7 +63,7 @@
   }
   async function localSignOut() {
     if (root.RF.sync) root.RF.sync.onSignOut();
-    session = null; state.user = null; cache.following = []; cache.followers = []; cache.shared = {}; cache.byHandle = {}; known = null; lastHash = ''; serverCovers = null; coversOff = false; wantOff = false; inter.flows = {}; inter.comments = {}; inter.cflows = {}; inter.known = null; inter.status = 'unknown'; inter.ext = true; inter.cflowOk = true; notif.list = []; notif.known = null; notif.status = 'unknown'; lastUi = '';
+    session = null; state.user = null; cache.following = []; cache.followers = []; cache.shared = {}; cache.byHandle = {}; known = null; lastHash = ''; serverCovers = null; coversOff = false; wantOff = false; trophyOff = false; inter.flows = {}; inter.comments = {}; inter.cflows = {}; inter.known = null; inter.status = 'unknown'; inter.ext = true; inter.cflowOk = true; notif.list = []; notif.known = null; notif.status = 'unknown'; lastUi = '';
     await S.deleteKV('auth');
   }
   const loadProfile = async () => {
@@ -200,7 +200,7 @@
       } catch (e) { resolve(null); }
     });
   }
-  const api = { thumbProvider: defaultThumb, resetCovers() { coversOff = false; serverCovers = null; }, resetWant() { wantOff = false; }, resetInter() { inter.status = 'unknown'; inter.known = null; } };   // resetCovers: usado nos testes
+  const api = { thumbProvider: defaultThumb, resetCovers() { coversOff = false; serverCovers = null; }, resetWant() { wantOff = false; trophyOff = false; }, resetInter() { inter.status = 'unknown'; inter.known = null; } };   // resetCovers: usado nos testes
   /** Capas dos livros que vão ser partilhados (só das listas ligadas em Privacidade). */
   async function coverThumbs() {
     const p = S.state.settings.privacy, out = new Map();
@@ -252,11 +252,13 @@
     if (!force && hash === lastHash) return;
     await rest('PATCH', 'profiles', `id=eq.${session.uid}`, { ...profile, updated_at: new Date().toISOString() });
     const allRows = Object.entries(sections).map(([section, payload]) => ({ user_id: session.uid, section, payload, updated_at: new Date().toISOString() }));
-    const rows = allRows.filter((r) => r.section !== 'wantToRead'), wantRows = allRows.filter((r) => r.section === 'wantToRead');
+    const LATE = ['wantToRead', 'trophies'], isLate = (r) => LATE.includes(r.section);          // secções que só existem depois de um SQL novo
+    const rows = allRows.filter((r) => !isLate(r));
     if (rows.length) await rest('POST', 'shared', 'on_conflict=user_id,section', rows, 'resolution=merge-duplicates');
-    if (wantRows.length && !wantOff) {
-      try { await rest('POST', 'shared', 'on_conflict=user_id,section', wantRows, 'resolution=merge-duplicates'); }
-      catch (e) { if (e.code === 'network') throw e; wantOff = true; }      // o servidor ainda não conhece a secção «Quero ler» (falta o SQL 1.9)
+    for (const r of allRows.filter(isLate)) {
+      if ((r.section === 'wantToRead' && wantOff) || (r.section === 'trophies' && trophyOff)) continue;
+      try { await rest('POST', 'shared', 'on_conflict=user_id,section', [r], 'resolution=merge-duplicates'); }
+      catch (e) { if (e.code === 'network') throw e; if (r.section === 'wantToRead') wantOff = true; else trophyOff = true; }      // o servidor ainda não conhece a secção (faltam os SQL 1.9 / 1.16)
     }
     const off = SOC.ALL_SECTIONS.filter((s) => !(s in sections));
     if (off.length) await rest('DELETE', 'shared', `user_id=eq.${session.uid}&section=in.(${off.join(',')})`);
@@ -435,6 +437,7 @@
     else if (!(await probe('activity_comments', 'parent_id,author_handle,mentions')) || !(await probe('comment_flows', 'comment_id')) || !(await probe('notifications', 'id'))) missing.push('Respostas, @menções, Flows nos comentários e notificações');
     if (!(await probe('covers', 'ck'))) missing.push('Capas e textos longos');
     if (wantOff) missing.push('«Quero ler» nos perfis');
+    if (trophyOff) missing.push('Troféus dos desafios nos perfis');
     return { missing, ok: !missing.length };
   }
 

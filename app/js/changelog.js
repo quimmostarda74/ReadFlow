@@ -4,6 +4,16 @@
   root.RF = root.RF || {};
   // k: new (novo) | imp (melhorado) | fix (corrigido). Cada item tem o texto em português e em inglês.
   const E = [
+    { v: '1.16.0', date: '2026-12', items: [
+      { k: 'new', pt: 'Nova aba «Desafios»: todos os meses há desafios de leitura com tempo limite (um fim de semana, um dia, uma semana, o mês todo…). Só os consegues ganhar enquanto estão a decorrer, e cada um dá um troféu bronze, prata ou ouro.',
+        en: 'New «Challenges» tab: every month brings time-limited reading challenges (a weekend, a day, a week, the whole month…). You can only win them while they are running, and each one earns a bronze, silver or gold trophy.' },
+      { k: 'new', pt: 'Os troféus ganhos aparecem no teu perfil e no dos teus amigos. Podes escondê-los em Amigos > Privacidade («Troféus dos desafios»).',
+        en: 'Trophies you win show on your profile and your friends’ profiles. You can hide them in Friends > Privacy («Challenge trophies»).' },
+      { k: 'new', pt: 'Podes minimizar as prateleiras da estante (e «Minimizar todas») para ver só as que queres. A escolha fica guardada.',
+        en: 'You can minimise the shelves in your bookshelf (and «Minimise all») to see only the ones you want. Your choice is remembered.' },
+      { k: 'fix', pt: 'Ao adicionar um livro já não aparece a palavra «null» por baixo de «Nova prateleira».',
+        en: 'When adding a book, the word «null» no longer shows under «New shelf».' }
+    ] },
     { v: "1.15.0", date: "2026-12", items: [
       { k: "new", pt: "Rankings: «Sequência atual» (volta a zero se falhares um dia) ao lado da «Melhor sequência» de sempre, «Sessão mais longa» e «Mais páginas de uma só vez».",
         en: "Rankings: «Current streak» (resets if you miss a day) next to your all-time «Best streak», plus «Longest session» and «Most pages in one go»." },
@@ -137,6 +147,6 @@
         en: "Profile as seen by a follower with statistics and activity; 5 thumbnails with «See more»." }
     ] }
   ];
-  root.RF.changelog = { current: '1.15.0', entries: E };
+  root.RF.changelog = { current: '1.16.0', entries: E };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.RF.changelog;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -7,7 +7,8 @@ class El {
     this.classList = { add: (c) => { if (!self.className.split(' ').includes(c)) self.className += ' ' + c; },
       remove: (c) => { self.className = self.className.split(' ').filter((x) => x !== c).join(' '); },
       toggle: (c, f) => (f ? self.classList.add(c) : self.classList.remove(c)), contains: (c) => self.className.split(' ').includes(c) }; }
-  append(...n) { for (const x of n) { this.children.push(x); if (x && typeof x === 'object') x.parentNode = this; } }
+  // Como no DOM verdadeiro: o que não é um nó (null, undefined, false, texto) vira um nó de texto, por isso um «null» perdido aparece mesmo no ecrã.
+  append(...n) { for (let x of n) { if (x === null || typeof x !== 'object') x = globalThis.document.createTextNode(String(x)); this.children.push(x); x.parentNode = this; } }
   replaceChildren(...n) { this.children = []; this.append(...n); }
   addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); }
   setAttribute(k, v) { this.attrs[k] = v; }
@@ -47,7 +48,7 @@ global.indexedDB = { open() { const req = {}; setTimeout(() => {
       setTimeout(() => t.oncomplete && t.oncomplete(), 0); return t; } };
   req.result = db; req.onupgradeneeded && req.onupgradeneeded(); req.onsuccess && req.onsuccess(); }, 0); return req; } };
 
-for (const f of ['logic', 'i18n', 'i18n-data', 'config', 'config-google', 'changelog', 'store', 'components', 'layout', 'catalog', 'social', 'remote', 'sync', 'shelf', 'dialogs', 'session', 'views', 'howto', 'reminder', 'app']) require(path + f + '.js');
+for (const f of ['logic', 'i18n', 'i18n-data', 'config', 'config-google', 'changelog', 'store', 'components', 'layout', 'catalog', 'social', 'remote', 'sync', 'shelf', 'dialogs', 'session', 'views', 'howto', 'challenges', 'reminder', 'app']) require(path + f + '.js');
 const RF = globalThis.RF;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ok = (m) => console.log('OK   ' + m);

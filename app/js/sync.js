@@ -42,6 +42,7 @@
     for (const [k, v] of Object.entries(b.shelfOrder || {})) if (!ord[k] || (v.at || 0) >= (ord[k].at || 0)) ord[k] = v;
     m.shelfOrder = ord;
     m.bestStreak = Math.max(Number(a.bestStreak) || 0, Number(b.bestStreak) || 0);       // a melhor sequência nunca desce
+    { const ta = a.trophies || {}, tb = b.trophies || {}; m.trophies = {}; for (const id of new Set([...Object.keys(ta), ...Object.keys(tb)])) m.trophies[id] = ta[id] && tb[id] ? { at: Math.min(ta[id].at || tb[id].at, tb[id].at || ta[id].at) } : (ta[id] || tb[id]); }       // os troféus nunca se perdem
     m.updatedAt = Math.max(stamp(a), stamp(b));
     return m;
   }
