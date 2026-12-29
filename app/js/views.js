@@ -212,13 +212,14 @@
       emptyCard('bell', t('Entra na tua conta para veres as notificações'), t('Os Flows, as respostas e as menções às tuas atividades aparecem aqui.'), h('button', { class: 'btn primary', onClick: () => RF.app.go('friends') }, icon('users', 16), t('Ir para Amigos'))));
     const row = (n) => {
       const person = R.personByUid(n.from), book = notifBook(n);
-      return h('button', { class: 'notif-row' + (n.read ? '' : ' unread'), onClick: () => openPost(n) }, UI.avatar(38, { name: (person && person.name) || n.name || '?', color: person ? person.color : SOC.hue(String(n.from)), photo: person && person.avatar }),
+      return h('div', { class: 'notif-row' + (n.read ? '' : ' unread'), role: 'button', tabindex: '0', onClick: () => openPost(n), onKeydown: (e) => { if (e.key === 'Enter') openPost(n); } }, UI.avatar(38, { name: (person && person.name) || n.name || '?', color: person ? person.color : SOC.hue(String(n.from)), photo: person && person.avatar }),
         h('div', { class: 'stack tight grow left' }, h('div', { class: n.read ? '' : 'strong' }, notifLine(n)), book ? h('div', { class: 'muted small' }, '«' + book + '»') : null, n.snippet ? h('div', { class: 'muted small clip2' }, '“' + n.snippet + '”') : null),
-        h('span', { class: 'muted tiny' }, agoFromMs(n.at)), n.read ? null : h('span', { class: 'unread-dot' }));
+        h('span', { class: 'muted tiny' }, agoFromMs(n.at)), n.read ? null : h('span', { class: 'unread-dot' }),
+        h('button', { class: 'icon-btn notif-del', title: t('Apagar notificação'), onClick: async (e) => { e.stopPropagation(); try { await R.deleteNotification(n.id); } catch (x) { oops(x); } RF.app.refresh(); } }, icon('trash', 16)));
     };
     return h('div', { class: 'page narrow' }, pageHead(t('Notificações'), sub, unread ? h('button', { class: 'btn', onClick: async () => { try { await R.markAllRead(); } catch (e) { oops(e); } RF.app.refresh(); } }, icon('check', 16), t('Marcar tudo como lido')) : null),
       R.notificationsState() === 'missing' ? h('div', { class: 'warn-note' }, t('As notificações ainda não estão ativadas no servidor: quem administra a app tem de correr o SQL da versão 1.14 (ver o guia).')) : null,
-      list.length ? h('div', { class: 'stack tight' }, ...list.map(row)) : emptyCard('bell', t('Ainda não tens notificações'), t('Quando alguém te der um Flow, comentar, responder ou te identificar com «@», aparece aqui.')));
+      list.length ? h('div', { class: 'stack tight' }, ...list.map(row), h('p', { class: 'muted small' }, t('As notificações apagam-se sozinhas passados 10 dias.'))) : emptyCard('bell', t('Ainda não tens notificações'), t('Quando alguém te der um Flow, comentar, responder ou te identificar com «@», aparece aqui.')));
   }
   /** A atividade (e a crítica) a que uma notificação leva, já com as críticas abertas. */
   function postView(ownerUid, key, commentId) {

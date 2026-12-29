@@ -927,7 +927,7 @@ const walk = (n, out = []) => { if (n && n.nodeType === 1) { out.push(n); n.chil
   S.state.settings.lang = 'de'; RF.app.applyTheme(); must15(RF.i18n.getLang() === 'en', 'idem alemão'); S.state.settings.lang = 'pt'; RF.app.applyTheme();
   RF.app.go('profile'); const seg15 = walk(roots[0]).find((n) => cls1(n, 'lang-seg')); must15(seg15 && seg15.children.length === 2 && /Português/.test(text(seg15)) && /English/.test(text(seg15)), 'o seletor de idioma só tem Português e English');
   const ch15 = RF.changelog.entries.flatMap((e) => e.items), hw15 = RF.howto.sections.flatMap((s) => s.items);
-  must15(RF.changelog.current === '1.16.0' && RF.changelog.entries[0].v === '1.16.0' && ch15.every((i) => !('ru' in i) && !('de' in i)) && hw15.every((i) => !('ru' in i) && !('de' in i)), 'registo de versões e «Como usar» só em pt/en');
+  must15(RF.changelog.current === '1.17.0' && RF.changelog.entries[0].v === '1.17.0' && ch15.every((i) => !('ru' in i) && !('de' in i)) && hw15.every((i) => !('ru' in i) && !('de' in i)), 'registo de versões e «Como usar» só em pt/en');
   must15(!require('fs').readFileSync(require('path').join(__dirname, '..', 'app', 'js', 'i18n-data.js'), 'utf8').includes('Русск'), 'o dicionário já não tem russo');
   ok('só Português e Inglês: seletor com 2 idiomas, dicionário sem russo/alemão, e quem tinha russo/alemão passa a inglês');
 
@@ -1027,6 +1027,42 @@ const walk = (n, out = []) => { if (n && n.nodeType === 1) { out.push(n); n.chil
   if (Date.now() >= pgNow.from && Date.now() <= pgNow.to) { await RF.app.checkAchievements(); must16(toasts16.some((a) => /Desafio concluído/.test(a.name) && a.go === 'challenges') && S.state.settings.trophies[pgNow.id], 'ao cumprir, aviso «Desafio concluído» que leva à aba'); }
   RF.ui.toastAchievements = realT16; S.state.sessions.length = 0; S.state.sessions.push(...keep16); S.state.settings.trophies = {};
   ok('página «Desafios» (estados, tempo que falta, progresso, meses anteriores), troféus no perfil e nos amigos, privacidade (some do servidor), recuo sem o SQL 1.16, troféus juntam-se entre computadores e aviso ao ganhar');
+
+
+  // ===== Versão 1.17 =====
+  RF.ui.closeAll(); roots[1].children = []; doc.activeElement = null; R.api.resetInter(); M.flags.noNotif = false;
+  const must17 = (c, m) => { if (!c) throw new Error(m); };
+  const fs17 = require('fs'), path17 = require('path'), css17 = fs17.readFileSync(path17.join(__dirname, '..', 'app', 'css', 'style.css'), 'utf8');
+  // (1) cores do tema: nada de branco fixo nas notificações (nem em mais sítios que usavam uma variável inexistente)
+  must17(!/var\(--card/.test(css17), 'nenhuma regra usa a variável «--card», que não existe nos temas (dava sempre branco)');
+  const rule17 = (sel) => { const m = new RegExp('(^|\\n)' + sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\{([^}]*)\\}').exec(css17); return m ? m[2] : ''; };
+  const nr = rule17('.notif-row'); must17(/background: var\(--surface\)/.test(nr) && /color: var\(--text\)/.test(nr) && !/#fff|white/i.test(nr), 'a notificação usa a superfície e o texto do tema: ' + nr);
+  must17(/\[data-theme="dark"\] \.notif-row\.unread \{[^}]*var\(--accent\)/.test(css17), 'no tema escuro as por ler ganham um tom azul do tema');
+  must17(/background: var\(--surface\)/.test(rule17('.mention-list')) && /var\(--surface\)/.test(rule17('.add-badge')), 'lista de @ e botão «+» também seguem o tema');
+  for (const th of ['classic', 'light', 'dark', 'cream']) must17(new RegExp('\\[data-theme="' + th + '"\\][^}]*--surface:[^;]*;[^}]*--text:').test(css17) || th === 'classic', 'o tema ' + th + ' define --surface e --text');
+  // (2) 10 dias + apagar
+  const iso17 = (days) => new Date(Date.now() - days * 86400000).toISOString();
+  const mkN = (id, days, over) => ({ id, to_user: meId, from_user: mariaId, from_name: 'Maria', kind: 'flow', owner_id: meId, activity_key: 'w1', comment_id: null, snippet: '', created_at: iso17(days), read_at: null, ...(over || {}) });
+  M.db.notifs.length = 0; M.db.notifs.push(mkN('n17-a', 2), mkN('n17-b', 9.5), mkN('n17-c', 10.5), mkN('n17-d', 30), mkN('n17-e', 1, { to_user: mariaId }));
+  await R.pull(true); await sleep(80);
+  must17(R.notifications().map((n) => n.id).join() === 'n17-a,n17-b', 'só ficam as dos últimos 10 dias: ' + R.notifications().map((n) => n.id).join());
+  must17(!M.db.notifs.some((n) => n.id === 'n17-c' || n.id === 'n17-d') && M.db.notifs.some((n) => n.id === 'n17-e') && M.db.notifs.some((n) => n.id === 'n17-a'), 'as velhas apagam-se mesmo no servidor, sem tocar nas dos outros nem nas recentes');
+  M.db.notifs.push(mkN('n17-f', 12)); await R.pull(true); await sleep(40);
+  must17(!R.notifications().some((n) => n.id === 'n17-f'), 'mesmo que o servidor ainda tenha uma velha, não se mostra');
+  RF.app.go('notifications'); await sleep(30);
+  const rows17 = () => walk(roots[0]).filter((n) => cls1(n, 'notif-row'));
+  must17(rows17().length === 2 && rows17().every((n) => n.tagName === 'DIV' && n.attrs.role === 'button' && walk(n).some((c) => c.tagName === 'BUTTON' && cls1(c, 'notif-del'))), 'cada notificação tem o seu botão de apagar (e não há botões dentro de botões)');
+  must17(/As notificações apagam-se sozinhas passados 10 dias\./.test(text(roots[0])), 'a página explica a regra dos 10 dias');
+  let stopped = false; const del17 = walk(rows17()[0]).find((c) => cls1(c, 'notif-del'));
+  await del17.listeners.click[0]({ stopPropagation() { stopped = true; } }); await sleep(80);
+  must17(stopped && !M.db.notifs.some((n) => n.id === 'n17-a') && R.notifications().length === 1 && rows17().length === 1 && !/Críticas Elaboradíssimas/.test(text(roots[0])), 'apagar remove só essa notificação (servidor e lista) e não abre a atividade');
+  must17(walk(roots[0]).some((n) => ((n.attrs && n.attrs.id) === 'notif-badge' || n.id === 'notif-badge') && text(n).trim() === String(R.unreadCount())), 'o contador no menu acompanha: ' + R.unreadCount());
+  M.flags.noNotif = true; let failed17 = false; try { await R.deleteNotification('n17-b'); } catch (e) { failed17 = true; } M.flags.noNotif = false;
+  must17(failed17 && R.notifications().some((n) => n.id === 'n17-b'), 'se o servidor falhar, a notificação não desaparece da lista');
+  rows17()[0].listeners.keydown[0]({ key: 'Enter' }); await sleep(60); must17(/Críticas Elaboradíssimas/.test(text(roots[0])), 'Enter numa notificação abre-a (teclado)');
+  const sql17 = fs17.readFileSync(path17.join(__dirname, '..', 'docs', 'supabase-update-1.17.0.sql'), 'utf8'), sql14 = fs17.readFileSync(path17.join(__dirname, '..', 'docs', 'supabase-update-1.14.0.sql'), 'utf8');
+  must17(/interval '10 days'/.test(sql17) && /interval '10 days'/.test(sql14) && !/interval '90 days'/.test(sql14), 'o servidor também apaga ao fim de 10 dias');
+  ok('notificações: cores do tema (superfície e texto do tema, tom azul no escuro), botão de apagar em cada uma e apagadas sozinhas passados 10 dias (app e servidor)');
 
   // Perfil visto por um seguidor: 5 miniaturas + "Ver mais", estatísticas e atividade
   for (let i = 0; i < 8; i++) await S.saveBook(S.newBook({ title: 'Fav ' + i, author: 'A', status: 'finished', favorite: true, totalPages: 100 }));

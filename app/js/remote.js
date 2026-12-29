@@ -18,7 +18,7 @@
   let known = null, lastHash = '', pushTimer = null, timers = [], hooks = { change() {}, notify() {}, badge() {} };
   let serverCovers = null, coversOff = false, wantOff = false, trophyOff = false, lastUi = '';           // capas já enviadas / tabela de capas indisponível
   // Flows (gostos) e Críticas Elaboradíssimas (comentários) nas atividades: flows[dono][atividade] = [...], comments[dono][atividade] = [...]
-  const notif = { list: [], status: 'unknown', known: null, skip: 0 };                      // notificações (Flows, respostas, menções)
+  const NOTIF_DAYS = 10, notif = { list: [], status: 'unknown', known: null, skip: 0, lastClean: 0 };      // as notificações apagam-se sozinhas passados 10 dias                      // notificações (Flows, respostas, menções)
   const inter = { flows: {}, comments: {}, cflows: {}, status: 'unknown', known: null, skip: 0, ext: true, cflowOk: true };   // status: unknown | ok | missing (SQL por correr) | error (falha passageira)
   const thumbCache = new Map();                          // id da capa -> miniatura (data URL)
   const coversByUid = {};                                // uid -> { ck: data URL | null }
@@ -200,7 +200,7 @@
       } catch (e) { resolve(null); }
     });
   }
-  const api = { thumbProvider: defaultThumb, resetCovers() { coversOff = false; serverCovers = null; }, resetWant() { wantOff = false; trophyOff = false; }, resetInter() { inter.status = 'unknown'; inter.known = null; } };   // resetCovers: usado nos testes
+  const api = { thumbProvider: defaultThumb, resetCovers() { coversOff = false; serverCovers = null; }, resetWant() { wantOff = false; trophyOff = false; }, resetInter() { notif.lastClean = 0; inter.status = 'unknown'; inter.known = null; } };   // resetCovers: usado nos testes
   /** Capas dos livros que vão ser partilhados (só das listas ligadas em Privacidade). */
   async function coverThumbs() {
     const p = S.state.settings.privacy, out = new Map();
@@ -403,9 +403,12 @@
     if (!session) return;
     if (notif.status === 'missing' && !force && (notif.skip = (notif.skip + 1) % 10) !== 0) return;
     let rows;
-    try { rows = (await rest('GET', 'notifications', 'select=id,from_user,from_name,kind,owner_id,activity_key,comment_id,snippet,created_at,read_at&order=created_at.desc&limit=100')) || []; }
+    const cutoff = Date.now() - NOTIF_DAYS * 86400000, cutoffIso = new Date(cutoff).toISOString();
+    try { rows = (await rest('GET', 'notifications', `select=id,from_user,from_name,kind,owner_id,activity_key,comment_id,snippet,created_at,read_at&created_at=gte.${cutoffIso}&order=created_at.desc&limit=100`)) || []; }
     catch (e) { if (e.code === 'network') throw e; notif.status = isMissingTable(e) ? 'missing' : 'error'; return; }
     notif.status = 'ok';
+    rows = rows.filter((x) => (Date.parse(x.created_at) || 0) >= cutoff);                       // mesmo que o servidor devolva velhas, não se mostram
+    if (Date.now() - notif.lastClean > 6 * 3600000) { notif.lastClean = Date.now(); rest('DELETE', 'notifications', `to_user=eq.${session.uid}&created_at=lt.${cutoffIso}`).catch(() => { notif.lastClean = 0; }); }   // e apagam-se do servidor (no máximo de 6 em 6 horas)
     const list = rows.map((r) => ({ id: r.id, from: r.from_user, name: r.from_name || '', kind: r.kind, owner: r.owner_id, key: r.activity_key, comment: r.comment_id || null, snippet: r.snippet || '', at: Date.parse(r.created_at) || 0, read: !!r.read_at }));
     const fresh = notif.known ? list.filter((n) => !notif.known.has(n.id) && !n.read) : [];
     notif.list = list; notif.known = new Set(list.map((n) => n.id));
@@ -421,6 +424,13 @@
     if (!n || n.read) return;
     n.read = true; hooks.badge();
     try { await rest('PATCH', 'notifications', `id=eq.${id}`, { read_at: new Date().toISOString() }); } catch (e) { n.read = false; hooks.badge(); }
+  }
+  /** Apaga uma notificação (só a minha) do servidor e da lista. */
+  async function deleteNotification(id) {
+    const i = notif.list.findIndex((x) => x.id === id);
+    if (i < 0) return;
+    const [gone] = notif.list.splice(i, 1); hooks.badge();
+    try { await rest('DELETE', 'notifications', `id=eq.${id}`); } catch (e) { notif.list.splice(i, 0, gone); hooks.badge(); throw e; }
   }
   async function markAllRead() {
     if (!session || !notif.list.some((n) => !n.read)) return;
@@ -579,7 +589,7 @@
   RF.remote = {
     configured, signedIn: () => !!(session && state.user), state, cache, RemoteError, explain,
     signUp, signIn, signOut, deleteAccount, diagnose, restore, pull, pushNow, schedulePush, follow, unfollow, removeFollower, respond,
-    relation, sectionsOf, feed, recommendations, rankingPeople, loadCovers, loadKeys, person: byHandle, api, freshToken, interactionsAvailable, interactionsState, recheckInteractions, diagnoseServer, notifications, notificationsState, unreadCount, personByUid, markRead, markAllRead, threadOf, commentStats, mentionCandidates, resolveMentions, toggleCommentFlow, activityStats, toggleFlow, addComment, deleteComment, verifyPassword, vaultGet, vaultPut, vaultDelete, startPolling, stopPolling,
+    relation, sectionsOf, feed, recommendations, rankingPeople, loadCovers, loadKeys, person: byHandle, api, freshToken, interactionsAvailable, interactionsState, recheckInteractions, diagnoseServer, notifications, notificationsState, unreadCount, personByUid, markRead, markAllRead, deleteNotification, threadOf, commentStats, mentionCandidates, resolveMentions, toggleCommentFlow, activityStats, toggleFlow, addComment, deleteComment, verifyPassword, vaultGet, vaultPut, vaultDelete, startPolling, stopPolling,
     setHooks: (h) => { hooks = { ...hooks, ...h }; }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

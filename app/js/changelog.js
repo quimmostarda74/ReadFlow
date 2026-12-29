@@ -4,6 +4,14 @@
   root.RF = root.RF || {};
   // k: new (novo) | imp (melhorado) | fix (corrigido). Cada item tem o texto em português e em inglês.
   const E = [
+    { v: '1.17.0', date: '2026-12', items: [
+      { k: 'fix', pt: 'A aba «Notificações» passou a seguir o tema escolhido: no tema escuro os balões ficam num azul escuro com o texto claro, em vez de brancos.',
+        en: 'The «Notifications» tab now follows your chosen theme: in the dark theme the bubbles are dark blue with light text instead of white.' },
+      { k: 'new', pt: 'Cada notificação tem um botão para a apagar.',
+        en: 'Every notification has a button to delete it.' },
+      { k: 'new', pt: 'As notificações apagam-se sozinhas passados 10 dias.',
+        en: 'Notifications delete themselves after 10 days.' }
+    ] },
     { v: '1.16.0', date: '2026-12', items: [
       { k: 'new', pt: 'Nova aba «Desafios»: todos os meses há desafios de leitura com tempo limite (um fim de semana, um dia, uma semana, o mês todo…). Só os consegues ganhar enquanto estão a decorrer, e cada um dá um troféu bronze, prata ou ouro.',
         en: 'New «Challenges» tab: every month brings time-limited reading challenges (a weekend, a day, a week, the whole month…). You can only win them while they are running, and each one earns a bronze, silver or gold trophy.' },
@@ -147,6 +155,6 @@
         en: "Profile as seen by a follower with statistics and activity; 5 thumbnails with «See more»." }
     ] }
   ];
-  root.RF.changelog = { current: '1.16.0', entries: E };
+  root.RF.changelog = { current: '1.17.0', entries: E };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.RF.changelog;
 })(typeof window !== 'undefined' ? window : globalThis);

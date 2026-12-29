@@ -214,12 +214,13 @@ function createMock(opts = {}) {
     }
     if (path === '/rest/v1/notifications') {
       if (flags.noNotif || flags.noInter) return err(404, 'PGRST205', 'Could not find the table in the schema cache');
-      if (method === 'GET') return res(200, db.notifs.filter((n) => n.to_user === me).sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).slice(0, 100).map((n) => ({ ...n })));
+      const gte = (q.get('created_at') || '').startsWith('gte.') ? q.get('created_at').slice(4) : null;
+      if (method === 'GET') return res(200, db.notifs.filter((n) => n.to_user === me && (!gte || n.created_at >= gte)).sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).slice(0, 100).map((n) => ({ ...n })));
       if (method === 'PATCH') {
         for (const n of db.notifs) if (n.to_user === me && (q.get('id') ? n.id === eq(q.get('id')) : (q.get('to_user') === 'eq.' + me && q.get('read_at') === 'is.null' && !n.read_at))) n.read_at = (body && body.read_at) || new Date().toISOString();
         return res(204);
       }
-      if (method === 'DELETE') { db.notifs = db.notifs.filter((n) => !(n.to_user === me && (q.get('id') ? n.id === eq(q.get('id')) : true))); return res(204); }
+      if (method === 'DELETE') { const lt = (q.get('created_at') || '').startsWith('lt.') ? q.get('created_at').slice(3) : null; db.notifs = db.notifs.filter((n) => !(n.to_user === me && (q.get('id') ? n.id === eq(q.get('id')) : lt ? n.created_at < lt : true))); return res(204); }
     }
     if (path === '/rest/v1/vault') {
       if (flags.noVault) return err(404, 'PGRST205', "Could not find the table 'public.vault' in the schema cache");

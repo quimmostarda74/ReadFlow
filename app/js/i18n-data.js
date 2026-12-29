@@ -3529,6 +3529,14 @@
 [
 "{v} de {n} {unit}",
 "{v} of {n} {unit}"
+],
+[
+"Apagar notificação",
+"Delete notification"
+],
+[
+"As notificações apagam-se sozinhas passados 10 dias.",
+"Notifications delete themselves after 10 days."
 ]
 ]);
 })(typeof window !== 'undefined' ? window : globalThis);

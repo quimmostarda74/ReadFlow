@@ -88,3 +88,8 @@ As atividades identificam-se pela hora de início da leitura, por isso as reaç�
 - Os troféus ficam em `settings.trophies` (juntam-se entre computadores) e aparecem no **teu perfil** e no dos amigos. A secção `trophies` vai para o servidor só se a privacidade «Troféus dos desafios» estiver ligada; ao desligar, deixa de existir no servidor.
 - **SQL (opcional, para os amigos verem os troféus):** `docs/supabase-update-1.16.0.sql`. Sem ele, os desafios e os troféus funcionam no teu computador e «Testar o servidor» diz «Troféus dos desafios nos perfis».
 - **Prateleiras:** cada prateleira (A ler, Lidos, Quero ler e as tuas) tem uma seta para minimizar; «Minimizar todas» / «Mostrar todas»; ao procurar um livro as minimizadas abrem-se sozinhas.
+
+## Notificações com as cores do tema, apagar e 10 dias (1.17)
+- A aba **Notificações** usa as cores do tema escolhido (no tema escuro, balões em azul escuro com texto claro; as por ler ganham um tom do azul do tema).
+- Cada notificação tem um botão de **apagar** (só apaga a tua).
+- As notificações **apagam-se sozinhas passados 10 dias**: a app deixa de as mostrar e apaga-as do servidor quando a abres (no máximo de 6 em 6 horas). **SQL opcional:** `docs/supabase-update-1.17.0.sql` faz o mesmo no servidor sempre que chega uma notificação nova e limpa já as existentes.
