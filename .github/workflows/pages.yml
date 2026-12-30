@@ -1,0 +1,44 @@
+# Publica a app para telemóvel (iPhone e Android) no GitHub Pages sempre que fazes Push para o ramo principal.
+# COMO ATIVAR (uma vez): copia este ficheiro para  .github/workflows/pages.yml  e, no GitHub, em
+# Settings > Pages > Build and deployment > Source, escolhe «GitHub Actions».
+name: Publicar para telemóvel (GitHub Pages)
+
+on:
+  push:
+    branches: [main, master]
+    paths: ['app/**', 'tests/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Testes (se falharem, nada é publicado)
+        run: node tests/smoke.js && node tests/leak.js
+      - name: Preparar o site (a pasta app)
+        run: |
+          mkdir _site
+          cp -r app/* _site/
+          touch _site/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

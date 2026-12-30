@@ -30,3 +30,6 @@ da página Releases e recebem as atualizações sozinhos.
 ## Para quem desenvolve
 `npm test` corre os testes (todos os ecrãs, 4 temas, 2 idiomas (Português e Inglês), registo manual, e o sistema de amigos contra um
 servidor simulado). O fluxo `.github\workflows\testes.yml` corre-os em cada envio ao GitHub.
+
+## Telemóvel (iPhone e Android)
+A mesma app instala-se no ecrã principal do telemóvel e atualiza-se sozinha. Ver `docs/TELEMOVEL.md`.

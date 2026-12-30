@@ -20,6 +20,8 @@
       document.documentElement.setAttribute('data-theme', s.appTheme || 'classic');
       if (s.lang !== 'pt' && s.lang !== 'en') { s.lang = RF.i18n.normalize(s.lang || 'pt'); S.saveSettings(); }      // russo/alemão já não existem
       RF.i18n.setLang(s.lang || 'pt');
+      // a barra do telemóvel (Android) usa a cor do tema
+      try { const meta = typeof document.querySelector === 'function' && document.querySelector('meta[name="theme-color"]'); if (meta && root.getComputedStyle) { const c = root.getComputedStyle(document.documentElement).getPropertyValue('--surface').trim(); if (c) meta.setAttribute('content', c); } } catch (e) { /* sem estilos calculados */ }
     },
     /** Dá XP pelos livros terminados que ainda não deram (1 XP por página). Devolve o resumo ou null. */
     async awardXp(silent) {
@@ -65,6 +67,18 @@
     return RF.views[r]();
   }
 
+  /** Folha «Mais» (telemóvel): as páginas que não cabem na barra de separadores. */
+  function openMore(base) {
+    const st = S.state, unread = RF.remote && RF.remote.signedIn() ? RF.remote.unreadCount() : 0;
+    const keys = ['notifications', 'stats', 'achievements', 'rankings', 'challenges', 'recommended', 'profile', 'howto', 'updates'];
+    UI.openModal((api) => h('div', { class: 'more-sheet' },
+      h('div', { class: 'sheet-grip' }),
+      ...NAV.filter(([k]) => keys.includes(k)).sort((x, y) => keys.indexOf(x[0]) - keys.indexOf(y[0])).map(([key, label, ic]) => h('button', { class: 'more-row' + (base === key ? ' on' : ''), onClick: () => { api.close(); app.go(key); } },
+        icon(ic, 22), h('span', { class: 'grow' }, t(label)),
+        key === 'notifications' && unread ? h('span', { class: 'nav-badge' }, unread > 99 ? '99+' : String(unread)) : null,
+        key === 'updates' && st.settings.lastSeenVersion !== RF.changelog.current ? h('span', { class: 'nav-dot' }) : null))), { sheet: true });
+  }
+
   let renderedRoute = null;
   function render() {
     const rootEl = document.getElementById('app');
@@ -92,7 +106,15 @@
       h('button', { class: 'side-user', onClick: () => app.go('profile') }, UI.avatar(36),
         h('div', { class: 'clip' }, h('div', { class: 'strong clip' }, st.settings.name || t('Leitor')), h('div', { class: 'tiny side-sub' }, t('Ver perfil')))));
 
-    rootEl.replaceChildren(side, main);
+    const moreKeys = NAV.map((n) => n[0]).filter((k) => !['home', 'library', 'friends'].includes(k));
+    const tab = (key, ic, label) => h('button', { class: 'tab-btn' + (base === key ? ' on' : ''), onClick: () => app.go(key) }, icon(ic, 22), h('span', null, label));
+    const tabbar = h('nav', { class: 'tabbar' }, tab('home', 'home', t('Início')), tab('library', 'book', t('Estante')),
+      h('button', { class: 'tab-btn tab-read' + (sess.active ? ' live-on' : ''), onClick: () => (sess.active ? RF.sessionUI.openOverlay() : (st.books.length ? RF.sessionUI.openStart() : RF.dialogs.openBookForm())) },
+        h('span', { class: 'tab-read-dot' }, icon('play', 22, { fill: true })), h('span', null, sess.active ? t('Em curso') : t('Ler'))),
+      tab('friends', 'users', t('Amigos')),
+      h('button', { class: 'tab-btn' + (moreKeys.includes(base) ? ' on' : ''), onClick: () => openMore(base) }, icon('menu', 22), h('span', null, t('Mais')),
+        h('span', { class: 'tab-badge', id: 'notif-badge-tab', style: unreadNow ? {} : { display: 'none' } }, unreadNow > 99 ? '99+' : String(unreadNow))));
+    rootEl.replaceChildren(side, main, tabbar);
     renderedRoute = route;
     try { main.append(viewFor(route)); }
     catch (e) { console.error(e); main.append(h('div', { class: 'page' }, h('div', { class: 'card' }, h('h3', null, t('Ocorreu um erro ao mostrar este ecrã')), h('p', { class: 'muted' }, String((e && e.message) || e))))); }
@@ -135,7 +157,7 @@
         if (n && !focused && root.readflowApp && root.readflowApp.notify) { Promise.resolve(root.readflowApp.notify({ title: 'ReadFlow', body: msg + (n.snippet ? ': “' + n.snippet.slice(0, 80) + '”' : '') })).catch(() => {}); return; }
         UI.toastAchievements([{ type: 'info', name: msg, go: n ? 'post:' + n.owner + ':' + n.key + ':' + (n.comment || '') : undefined }]);
       },
-      badge: () => { const el = document.getElementById('notif-badge'); if (!el) return; const c = RF.remote.unreadCount(); el.textContent = c > 99 ? '99+' : String(c); el.style.display = c ? '' : 'none'; }
+      badge: () => { const c = RF.remote.unreadCount(); for (const id of ['notif-badge', 'notif-badge-tab']) { const el = document.getElementById(id); if (!el) continue; el.textContent = c > 99 ? '99+' : String(c); el.style.display = c ? '' : 'none'; } }
     });
     await RF.remote.restore();
     render();

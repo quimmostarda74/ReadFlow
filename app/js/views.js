@@ -377,7 +377,6 @@
           const all = secIds(), allCollapsed = all.every((id) => collapsedMap()[id]);
           st.settings.collapsedShelves = allCollapsed ? {} : Object.fromEntries(all.map((id) => [id, true])); await S.saveSettings(); RF.app.refresh();
         } }, icon(secIds().every((id) => collapsedMap()[id]) ? 'chevronRight' : 'chevronDown', 16), secIds().every((id) => collapsedMap()[id]) ? t('Mostrar todas') : t('Minimizar todas')),
-        h('button', { class: 'btn', title: t('Escolhe que prateleiras queres ver'), onClick: async () => { const ids = ['reading', 'finished', 'wantToRead', ...st.shelves.map((sh) => sh.id)], all = ids.every((id) => (st.settings.collapsedShelves || {})[id]); st.settings.collapsedShelves = all ? {} : Object.fromEntries(ids.map((id) => [id, true])); await S.saveSettings(); RF.app.refresh(); } }, icon('layers', 16), ['reading', 'finished', 'wantToRead', ...st.shelves.map((sh) => sh.id)].every((id) => (st.settings.collapsedShelves || {})[id]) ? t('Mostrar todas') : t('Minimizar todas')),
         h('button', { class: 'btn', onClick: () => RF.shelf.openCustomize() }, icon('palette', 16), t('Personalizar')),
         h('button', { class: 'btn', onClick: async () => {
           const name = await UI.promptDialog({ title: t('Nova prateleira'), label: t('Nome da prateleira'), confirmLabel: t('Criar') });
@@ -837,12 +836,23 @@
     }
   }
 
+  /** «Instalar no telemóvel»: só aparece no navegador (telemóvel), enquanto a app não está instalada no ecrã principal. */
+  function installCard() {
+    const A = root.readflowApp, H = RF.installHelp;
+    if (!A || !A.web || !H || H.standalone()) return null;
+    const how = H.canPrompt()
+      ? h('button', { class: 'btn primary', onClick: async () => { await H.prompt(); RF.app.refresh(); } }, icon('download', 16), t('Instalar a app'))
+      : h('p', { class: 'muted small' }, H.isIOS() ? t('No iPhone: toca em «Partilhar» (o quadrado com a seta) e depois em «Adicionar ao ecrã principal».') : t('No Android: abre o menu do navegador (os três pontos) e escolhe «Instalar aplicação» ou «Adicionar ao ecrã principal».'));
+    return h('div', { class: 'card stack' }, h('h3', { class: 'row gap center' }, icon('download', 16), t('Instalar no telemóvel')),
+      h('p', { class: 'muted small' }, t('Instalada, a app abre em ecrã inteiro, funciona sem rede e atualiza-se sozinha.')), how);
+  }
+
   /** Cartão «Cópia na nuvem (Google Drive)»: ligar, estado, sincronizar, desligar e apagar a cópia. */
   function cloudCard() {
     const Y = RF.sync, R = RF.remote, st = Y.state;
     const note = (txt, extra) => h('div', { class: 'stack' }, h('p', { class: 'muted small' }, txt), extra || null);
     let body;
-    if (!Y.supported()) body = note(t('Disponível na versão instalada.'));
+    if (!Y.supported()) body = note(root.readflowApp && root.readflowApp.web ? t('Ainda não está disponível no telemóvel. Por agora, usa a cópia de segurança (Perfil > Dados) para levares os teus dados de um aparelho para outro.') : t('Disponível na versão instalada.'));
     else if (!Y.configured()) body = note(t('O Google ainda não está configurado neste programa. Segue o guia docs\\NUVEM-GOOGLE-DRIVE.md.'));
     else if (!R.signedIn()) body = note(t('Entra na tua conta em Amigos para guardares tudo na nuvem e o teres em qualquer computador.'), h('button', { class: 'btn', onClick: () => RF.app.go('friends') }, icon('users', 16), t('Ir para Amigos')));
     else if (!st.connected) {
@@ -954,6 +964,7 @@
       h('div', { class: 'card stack' }, h('h3', null, t('Atualizações')),
         h('div', { class: 'row between center wrap' }, h('div', { class: 'stack tight' }, h('div', null, t('Versão'), ' ', verEl), updEl),
           h('button', { class: 'btn', onClick: async () => { if (root.readflowApp) { const r = await root.readflowApp.checkUpdates(); if (r && r.status === 'unavailable') updEl.textContent = t('Disponível na versão instalada.'); } } }, icon('download', 16), t('Procurar atualizações')))),
+      installCard(),
       h('div', { class: 'card stack' }, reminderBox(s)),
       cloudCard(),
       h('div', { class: 'card stack' }, h('h3', null, t('Dados')), h('p', { class: 'muted small' }, t('Os teus dados ficam guardados neste computador. Faz uma cópia de segurança de vez em quando.')),

@@ -3537,6 +3537,46 @@
 [
 "As notificações apagam-se sozinhas passados 10 dias.",
 "Notifications delete themselves after 10 days."
+],
+[
+"Ainda não está disponível no telemóvel. Por agora, usa a cópia de segurança (Perfil > Dados) para levares os teus dados de um aparelho para outro.",
+"Not available on your phone yet. For now, use the backup (Profile > Data) to take your data from one device to another."
+],
+[
+"Em curso",
+"In progress"
+],
+[
+"Há uma nova versão do ReadFlow. Toca para a instalar.",
+"There is a new version of ReadFlow. Tap to install it."
+],
+[
+"Instalada, a app abre em ecrã inteiro, funciona sem rede e atualiza-se sozinha.",
+"Once installed, the app opens full screen, works offline and updates itself."
+],
+[
+"Instalar a app",
+"Install the app"
+],
+[
+"Instalar no telemóvel",
+"Install on your phone"
+],
+[
+"Ler",
+"Read"
+],
+[
+"Mais",
+"More"
+],
+[
+"No Android: abre o menu do navegador (os três pontos) e escolhe «Instalar aplicação» ou «Adicionar ao ecrã principal».",
+"On Android: open the browser menu (the three dots) and choose “Install app” or “Add to Home screen”."
+],
+[
+"No iPhone: toca em «Partilhar» (o quadrado com a seta) e depois em «Adicionar ao ecrã principal».",
+"On iPhone: tap “Share” (the square with the arrow) and then “Add to Home Screen”."
 ]
 ]);
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -4,6 +4,14 @@
   root.RF = root.RF || {};
   // k: new (novo) | imp (melhorado) | fix (corrigido). Cada item tem o texto em português e em inglês.
   const E = [
+    { v: '1.18.0', date: '2026-12', items: [
+      { k: 'new', pt: 'ReadFlow no telemóvel (iPhone e Android): a mesma app, instalável no ecrã principal, com barra de separadores em baixo, janelas que sobem de baixo e a funcionar sem rede.',
+        en: 'ReadFlow on your phone (iPhone and Android): the same app, installable on the home screen, with a tab bar at the bottom, sheets that slide up from the bottom and offline support.' },
+      { k: 'new', pt: 'No telemóvel a app atualiza-se sozinha sempre que publicas uma versão nova no GitHub: aparece «Nova versão pronta» e tocas para instalar.',
+        en: 'On your phone the app updates itself whenever you publish a new version on GitHub: «New version ready» appears and you tap to install.' },
+      { k: 'fix', pt: 'Estante: o botão «Minimizar todas» aparecia duas vezes.',
+        en: 'Bookshelf: the «Minimise all» button was showing twice.' }
+    ] },
     { v: '1.17.0', date: '2026-12', items: [
       { k: 'fix', pt: 'A aba «Notificações» passou a seguir o tema escolhido: no tema escuro os balões ficam num azul escuro com o texto claro, em vez de brancos.',
         en: 'The «Notifications» tab now follows your chosen theme: in the dark theme the bubbles are dark blue with light text instead of white.' },
@@ -155,6 +163,6 @@
         en: "Profile as seen by a follower with statistics and activity; 5 thumbnails with «See more»." }
     ] }
   ];
-  root.RF.changelog = { current: '1.17.0', entries: E };
+  root.RF.changelog = { current: '1.18.0', entries: E };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.RF.changelog;
 })(typeof window !== 'undefined' ? window : globalThis);

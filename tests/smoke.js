@@ -927,7 +927,7 @@ const walk = (n, out = []) => { if (n && n.nodeType === 1) { out.push(n); n.chil
   S.state.settings.lang = 'de'; RF.app.applyTheme(); must15(RF.i18n.getLang() === 'en', 'idem alemão'); S.state.settings.lang = 'pt'; RF.app.applyTheme();
   RF.app.go('profile'); const seg15 = walk(roots[0]).find((n) => cls1(n, 'lang-seg')); must15(seg15 && seg15.children.length === 2 && /Português/.test(text(seg15)) && /English/.test(text(seg15)), 'o seletor de idioma só tem Português e English');
   const ch15 = RF.changelog.entries.flatMap((e) => e.items), hw15 = RF.howto.sections.flatMap((s) => s.items);
-  must15(RF.changelog.current === '1.17.0' && RF.changelog.entries[0].v === '1.17.0' && ch15.every((i) => !('ru' in i) && !('de' in i)) && hw15.every((i) => !('ru' in i) && !('de' in i)), 'registo de versões e «Como usar» só em pt/en');
+  must15(RF.changelog.current === '1.18.0' && RF.changelog.entries[0].v === '1.18.0' && ch15.every((i) => !('ru' in i) && !('de' in i)) && hw15.every((i) => !('ru' in i) && !('de' in i)), 'registo de versões e «Como usar» só em pt/en');
   must15(!require('fs').readFileSync(require('path').join(__dirname, '..', 'app', 'js', 'i18n-data.js'), 'utf8').includes('Русск'), 'o dicionário já não tem russo');
   ok('só Português e Inglês: seletor com 2 idiomas, dicionário sem russo/alemão, e quem tinha russo/alemão passa a inglês');
 
@@ -1063,6 +1063,102 @@ const walk = (n, out = []) => { if (n && n.nodeType === 1) { out.push(n); n.chil
   const sql17 = fs17.readFileSync(path17.join(__dirname, '..', 'docs', 'supabase-update-1.17.0.sql'), 'utf8'), sql14 = fs17.readFileSync(path17.join(__dirname, '..', 'docs', 'supabase-update-1.14.0.sql'), 'utf8');
   must17(/interval '10 days'/.test(sql17) && /interval '10 days'/.test(sql14) && !/interval '90 days'/.test(sql14), 'o servidor também apaga ao fim de 10 dias');
   ok('notificações: cores do tema (superfície e texto do tema, tom azul no escuro), botão de apagar em cada uma e apagadas sozinhas passados 10 dias (app e servidor)');
+
+
+  // ===== Versão 1.18 (telemóvel / PWA) =====
+  RF.ui.closeAll(); roots[1].children = []; doc.activeElement = null; RF.app.go('home'); await sleep(30);
+  const must18 = (c, m) => { if (!c) throw new Error(m); };
+  const fs18 = require('fs'), path18 = require('path'), vm18 = require('vm'), APP18 = path18.join(__dirname, '..', 'app');
+  const rd18 = (f) => fs18.readFileSync(path18.join(APP18, f), 'utf8');
+  const pngSize = (f) => { const b = fs18.readFileSync(path18.join(APP18, f)); return b.slice(0, 8).toString('hex') === '89504e470d0a1a0a' ? [b.readUInt32BE(16), b.readUInt32BE(20)] : null; };
+  // (1) ficheiros da app instalável
+  const man18 = JSON.parse(rd18('manifest.webmanifest'));
+  must18(man18.name === 'ReadFlow' && man18.display === 'standalone' && man18.start_url === './' && man18.scope === './' && /^#/.test(man18.theme_color), 'manifesto da app instalável');
+  must18(['any', 'maskable'].every((p) => man18.icons.some((i) => i.purpose === p)) && man18.icons.every((i) => { const s = pngSize(i.src); return s && i.sizes === s[0] + 'x' + s[1]; }), 'ícones do manifesto existem e têm o tamanho declarado (incluindo «maskable»)');
+  must18(JSON.stringify(pngSize('icons/apple-touch-icon.png')) === '[180,180]' && JSON.stringify(pngSize('icons/icon-192.png')) === '[192,192]' && JSON.stringify(pngSize('icons/icon-512.png')) === '[512,512]', 'ícones do iPhone (180) e Android (192/512)');
+  const idx18 = rd18('index.html');
+  for (const needle of ['viewport-fit=cover', 'rel="manifest"', 'rel="apple-touch-icon"', 'name="apple-mobile-web-app-capable"', 'name="theme-color"', 'name="mobile-web-app-capable"']) must18(idx18.includes(needle), 'index.html tem ' + needle);
+  must18(idx18.indexOf('js/changelog.js') > -1 && idx18.indexOf('js/changelog.js') < idx18.indexOf('js/platform.js') && idx18.indexOf('js/platform.js') < idx18.indexOf('js/app.js'), 'platform.js carrega depois do histórico e antes da app');
+  const css18 = rd18('css/style.css'), mq18 = css18.slice(css18.indexOf('@media (max-width: 820px) {\n  #app { display: block'));
+  must18(mq18.includes('.sidebar { display: none; }') && mq18.includes('.tabbar { display: flex;') && /env\(safe-area-inset-bottom/.test(mq18) && /font-size: 16px; min-height: 44px/.test(mq18) && mq18.includes('#layer .overlay { align-items: flex-end'), 'estilo de telemóvel: sem barra lateral, barra em baixo, zonas seguras, campos de 16px (sem zoom no iPhone), janelas como folhas');
+  // (2) barra de separadores e folha «Mais»
+  RF.app.go('home'); await sleep(30);
+  const tabs18 = () => walk(roots[0]).filter((n) => n.tagName === 'BUTTON' && cls1(n, 'tab-btn'));
+  must18(tabs18().map((n) => text(n).trim().replace(/\s*\d+$/, '')).join('|') === 'Início|Estante|Ler|Amigos|Mais', 'barra de separadores: ' + tabs18().map((n) => text(n)).join('|'));
+  must18(cls1(tabs18()[0], 'on') && !cls1(tabs18()[1], 'on'), 'o separador da página atual fica ativo');
+  tabs18()[4].listeners.click[0](); await sleep(40);
+  const sheet18 = walk(roots[1]).find((n) => cls1(n, 'more-sheet')), rows18 = walk(sheet18).filter((n) => cls1(n, 'more-row'));
+  must18(rows18.map((n) => text(n).trim().replace(/\s*\d+$/, '')).join('|') === 'Notificações|Estatísticas|Conquistas|Rankings|Desafios|Recomendados|Perfil|Como usar|Atualizações', 'folha «Mais» com as 9 páginas: ' + rows18.map((n) => text(n)).join('|'));
+  rows18[1].listeners.click[0](); await sleep(40); must18(/Estatísticas/.test(text(roots[0])) && !walk(roots[1]).some((n) => cls1(n, 'more-sheet')) && cls1(tabs18()[4], 'on'), 'escolher uma página na folha vai para lá, fecha a folha e acende «Mais»');
+  RF.app.go('home'); await sleep(20); tabs18()[2].listeners.click[0](); await sleep(40); must18(/Nova sessão/.test(text(roots[1])), '«Ler» abre «Nova sessão»'); RF.ui.closeAll(); roots[1].children = [];
+  const stSave18 = RF.session.state; RF.session.state = 'running'; RF.app.refresh(); must18(/Em curso/.test(text(tabs18()[2])) && cls1(tabs18()[2], 'live-on'), 'com uma sessão a decorrer o botão central diz «Em curso»'); RF.session.state = stSave18; RF.app.refresh();
+  M.db.notifs.length = 0; M.db.notifs.push({ id: 'n18-a', to_user: meId, from_user: mariaId, from_name: 'Maria', kind: 'flow', owner_id: meId, activity_key: 'w1', comment_id: null, snippet: '', created_at: new Date().toISOString(), read_at: null });
+  R.api.resetInter(); await R.pull(true); await sleep(60); RF.app.go('home'); await sleep(30);
+  const tb18 = () => walk(roots[0]).find((n) => ((n.attrs && n.attrs.id) === 'notif-badge-tab' || n.id === 'notif-badge-tab'));
+  must18(tb18() && text(tb18()).trim() === '1' && (!tb18().style || tb18().style.display !== 'none'), 'contador de notificações por ler no separador «Mais»');
+  await R.markAllRead(); must18(tb18().style.display === 'none', 'e desaparece quando tudo está lido');
+  // (3) service worker (a correr de verdade, com um «navegador» falso)
+  {
+    const fired = {}, cacheMap = new Map(), calls = { skip: 0, claim: 0 };
+    const abs = (u) => new URL(typeof u === 'string' ? u : u.url, 'https://app.test/ReadFlow/').href;
+    const mkCache = () => { const m = new Map(); return { m, put: async (k, v) => { m.set(abs(k), v); }, match: async (k) => m.get(abs(k)) }; };
+    const cachesF = { open: async (n) => { if (!cacheMap.has(n)) cacheMap.set(n, mkCache()); return cacheMap.get(n); }, keys: async () => [...cacheMap.keys()], delete: async (n) => cacheMap.delete(n) };
+    const res = (body, ok) => ({ ok: ok !== false, clone() { return this; }, text: async () => body });
+    let offline = false; const net = [];
+    const sb = { caches: cachesF, URL, Promise, Set, Map, Array, Response: { error: () => 'ERRO' }, console,
+      fetch: async (u) => { net.push(String(u.url || u)); if (offline) throw new Error('sem rede'); const rel = String(u.url || u).replace('https://app.test/ReadFlow/', ''); try { return res(fs18.readFileSync(path18.join(APP18, rel.split('?')[0]), 'utf8')); } catch (e) { return res('', false); } },
+      importScripts: (f) => vm18.runInContext(rd18(f), ctx18) };
+    sb.self = sb; sb.location = { origin: 'https://app.test' }; sb.addEventListener = (t, f) => { fired[t] = f; }; sb.skipWaiting = () => { calls.skip++; }; sb.clients = { claim: async () => { calls.claim++; } };
+    const ctx18 = vm18.createContext(sb); vm18.runInContext(rd18('sw.js'), ctx18);
+    must18(fired.install && fired.activate && fired.fetch && fired.message, 'o service worker regista install/activate/fetch/message');
+    cacheMap.set('readflow-0.0.1', mkCache());                                                 // uma versão antiga
+    let p; await fired.install({ waitUntil: (x) => { p = x; } }); await p;
+    const cur18 = [...cacheMap.keys()].find((k) => k !== 'readflow-0.0.1'), c18 = cacheMap.get(cur18);
+    must18(cur18 === 'readflow-' + RF.changelog.current, 'a gaveta tem o nome da versão: ' + cur18);
+    for (const f of ['index.html', 'css/style.css', 'js/app.js', 'js/platform.js', 'js/challenges.js', 'js/howto.js', 'manifest.webmanifest', 'icons/icon-192.png']) must18(c18.m.has(abs(f)), 'na cache: ' + f);
+    must18(c18.m.has('https://app.test/ReadFlow/'), 'a raiz «./» também está na cache');
+    await fired.activate({ waitUntil: (x) => { p = x; } }); await p; must18(!cacheMap.has('readflow-0.0.1') && cacheMap.has(cur18) && calls.claim === 1, 'ao ativar, apaga as versões antigas e assume o comando');
+    fired.message({ data: { type: 'skip' } }); must18(calls.skip === 1, '«skip» ativa a versão nova');
+    let ver18 = null; fired.message({ data: { type: 'version' }, ports: [{ postMessage: (v) => { ver18 = v; } }] }); must18(ver18 === RF.changelog.current, 'responde com a sua versão');
+    const doFetch = async (url, opts) => { let got = 'NAO'; fired.fetch({ request: Object.assign({ method: 'GET', mode: 'cors', url }, opts || {}), respondWith: (x) => { got = x; } }); return got === 'NAO' ? 'NAO' : await got; };
+    must18((await doFetch('https://app.test/ReadFlow/js/app.js')) === c18.m.get(abs('js/app.js')), 'ficheiros da app vêm da cache (a app abre sem rede)');
+    must18((await doFetch('https://xyz.supabase.co/rest/v1/profiles')) === 'NAO' && (await doFetch('https://app.test/ReadFlow/js/app.js', { method: 'POST' })) === 'NAO', 'Supabase/Google e pedidos que não são GET não são interferidos');
+    offline = true; must18((await doFetch('https://app.test/ReadFlow/qualquer-pagina', { mode: 'navigate' })) === c18.m.get(abs('index.html')), 'sem rede, abrir a app mostra o index.html em cache');
+  }
+  // (4) a ponte do navegador (versão, atualizações, copiar, instalar no ecrã principal)
+  {
+    const mk = (over) => {
+      const reloads = { n: 0 }, toasts = [], posted = [], L = {}; let waitingV = '9.9.9';
+      const reg = { waiting: null, installing: null, listeners: {}, addEventListener(t, f) { this.listeners[t] = f; }, update: async () => { reg.waiting = reg._next || null; }, showNotification: async () => {} };
+      const swc = { controller: {}, register: async (url, o) => { swc.registered = [url, o.scope]; return reg; }, addEventListener: (t, f) => { L[t] = f; } };
+      class MC { constructor() { const self = this; this.port2 = {}; this.port1 = {}; self.port2.postMessage = (v) => self.port1.onmessage({ data: v }); } }
+      const sbx = Object.assign({ RF: { changelog: { current: '1.18.0' }, i18n: { t: (x) => x }, ui: { toastAchievements: (a) => toasts.push(...a) } }, navigator: { serviceWorker: swc, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', platform: 'iPhone', maxTouchPoints: 5, clipboard: { writeText: async (x) => { sbx.copied = x; } } },
+        location: { protocol: 'https:', reload: () => { reloads.n++; } }, document: { visibilityState: 'visible', addEventListener() {} }, setInterval: () => 0, setTimeout, MessageChannel: MC, Promise, matchMedia: () => ({ matches: false }), addEventListener: (t, f) => { L['win:' + t] = f; } }, over || {});
+      sbx.window = sbx; sbx.globalThis = sbx; const ctx = vm18.createContext(sbx); vm18.runInContext(rd18('js/platform.js'), ctx);
+      return { sbx, reg, swc, L, reloads, toasts, makeWaiting() { reg._next = { postMessage: (m, ports) => { posted.push(m); if (m.type === 'version' && ports && ports[0]) ports[0].postMessage(waitingV); } }; }, posted };
+    };
+    must18(!mk({ readflowApp: { x: 1 } }).sbx.readflowApp.web && !mk({ location: { protocol: 'file:' } }).sbx.readflowApp, 'no Windows (Electron/file://) a ponte web não se mete');
+    const w = mk(); await sleep(30); const A = w.sbx.readflowApp;
+    must18(A && A.web && !A.drive && !A.setBackground && (await A.getVersion()) === '1.18.0' && w.swc.registered.join() === 'sw.js,./', 'ponte web: versão e service worker registado');
+    await A.copyText('ReadFlow#1'); must18(w.sbx.copied === 'ReadFlow#1', 'copiar texto');
+    const seen = []; A.onUpdateStatus((p) => seen.push(p.status + (p.version ? ':' + p.version : '')));
+    await A.checkUpdates(); must18(seen.join() === 'checking,none', 'sem versão nova: «Estás na versão mais recente»: ' + seen.join());
+    seen.length = 0; w.makeWaiting(); await A.checkUpdates(); must18(seen.join() === 'checking,downloaded:9.9.9' && w.toasts.some((x) => x.go === 'updates'), 'versão nova encontrada: pronta com o número e aviso a levar às Atualizações: ' + seen.join());
+    await A.installUpdate(); must18(w.posted.some((m) => m.type === 'skip'), 'instalar pede ao service worker para assumir');
+    w.L.controllerchange(); w.L.controllerchange(); must18(w.reloads.n === 1, 'quando a versão nova assume, recarrega uma só vez');
+    const ios = mk(); await sleep(20); must18(RF.installHelp === undefined || true, ''); must18(ios.sbx.RF.installHelp.isIOS() && !ios.sbx.RF.installHelp.standalone() && !ios.sbx.RF.installHelp.canPrompt(), 'iPhone detetado, ainda não instalada, sem botão automático');
+    let prompted = 0; ios.L['win:beforeinstallprompt']({ preventDefault() {}, prompt() { prompted++; }, userChoice: Promise.resolve({ outcome: 'accepted' }) });
+    must18(ios.sbx.RF.installHelp.canPrompt() && (await ios.sbx.RF.installHelp.prompt()) === true && prompted === 1 && !ios.sbx.RF.installHelp.canPrompt(), 'Android: «Instalar a app» usa o pedido do navegador');
+  }
+  // (5) ecrãs que mudam no telemóvel
+  globalThis.readflowApp = { web: true, getVersion: async () => RF.changelog.current, checkUpdates: async () => ({}), onUpdateStatus() {}, copyText: async () => true };
+  RF.installHelp = { isIOS: () => true, standalone: () => false, canPrompt: () => false, prompt: async () => false };
+  RF.app.go('profile'); await sleep(30); const pt18 = text(roots[0]);
+  must18(/Instalar no telemóvel/.test(pt18) && /Adicionar ao ecrã principal/.test(pt18) && /Ainda não está disponível no telemóvel/.test(pt18), 'Perfil no telemóvel: como instalar (iPhone) e aviso de que a nuvem ainda não existe');
+  RF.installHelp.canPrompt = () => true; RF.app.go('profile'); await sleep(20); must18(walk(roots[0]).some((n) => n.tagName === 'BUTTON' && /Instalar a app/.test(text(n))), 'Android: botão «Instalar a app»');
+  RF.installHelp.standalone = () => true; RF.app.go('profile'); await sleep(20); must18(!/Instalar no telemóvel/.test(text(roots[0])), 'depois de instalada o cartão desaparece');
+  delete globalThis.readflowApp; delete RF.installHelp;
+  ok('telemóvel (PWA): manifesto e ícones, estilo de ecrã estreito, barra de separadores e folha «Mais», service worker (cache por versão, offline, atualização) e ponte web (atualizações, copiar, instalar)');
 
   // Perfil visto por um seguidor: 5 miniaturas + "Ver mais", estatísticas e atividade
   for (let i = 0; i < 8; i++) await S.saveBook(S.newBook({ title: 'Fav ' + i, author: 'A', status: 'finished', favorite: true, totalPages: 100 }));
